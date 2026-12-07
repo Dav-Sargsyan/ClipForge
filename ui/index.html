@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ClipForge</title>
+<link rel="stylesheet" href="vendor/tabler-icons.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="rail">
+    <div class="rail-top pywebview-drag-region">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M3 14.2 21 9.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>ClipForge</span>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item on" data-page="new"><i class="ti ti-scissors"></i><span>Нарезать</span></button>
+      <button class="nav-item" data-page="library"><i class="ti ti-movie"></i><span>Мои клипы</span><em id="libCount"></em></button>
+      <button class="nav-item" data-page="settings"><i class="ti ti-adjustments"></i><span>Настройки</span></button>
+    </nav>
+    <div class="rail-job hidden" id="railJob">
+      <div class="rj-top"><span class="dot"></span><span id="rjLabel">Нарезка идёт</span></div>
+      <div class="rj-bar"><div id="rjBar"></div></div>
+      <div class="rj-sub" id="rjSub"></div>
+    </div>
+    <div class="rail-foot">
+      <div class="hw" id="hw"><i class="ti ti-cpu"></i><span>Проверяю видеокарту…</span></div>
+      <button class="foot-link" id="openOut"><i class="ti ti-folder"></i><span id="outName">Папка с клипами</span></button>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <section class="main">
+    <header class="titlebar pywebview-drag-region" id="titlebar">
+      <h1 class="page-title" id="pageTitle">Нарезать</h1>
+    </header>
+    <!-- window buttons: above everything, the editor included -->
+    <div class="win hidden" id="winCtl">
+      <button id="wMin" title="Свернуть"><i class="ti ti-minus"></i></button>
+      <button id="wMax" title="Развернуть"><i class="ti ti-square"></i></button>
+      <button id="wClose" class="close" title="Закрыть"><i class="ti ti-x"></i></button>
+    </div>
+
+    <div class="scroll" id="scroll">
+
+      <!-- ---------- NEW ---------- -->
+      <div class="page on" id="page-new">
+        <div class="source" id="drop">
+          <div class="source-head">
+            <h2>Что нарезаем?</h2>
+            <p>Ссылка на запись стрима или видео. Можно просто перетащить файл в окно.</p>
+          </div>
+          <div class="source-bar" id="sourceBar">
+            <span class="src-icon" id="srcIcon"><i class="ti ti-link"></i></span>
+            <input id="src" type="text" placeholder="twitch.tv/videos/…, kick.com/…, youtube.com/watch?v=…" autocomplete="off" spellcheck="false">
+            <button class="btn quiet" id="pickVideo"><i class="ti ti-folder-open"></i>Файл</button>
+            <button class="btn gold" id="go"><i class="ti ti-scissors"></i>Нарезать</button>
+          </div>
+          <div class="platforms">
+            <span data-k="twitch"><i class="ti ti-brand-twitch"></i>Twitch</span>
+            <span data-k="kick"><i class="ti ti-brand-kick"></i>Kick</span>
+            <span data-k="youtube"><i class="ti ti-brand-youtube"></i>YouTube</span>
+            <span data-k="vk"><i class="ti ti-brand-vk"></i>VK Видео</span>
+            <span data-k="local"><i class="ti ti-file"></i>Файл с диска</span>
+          </div>
+          <div class="params">
+            <div class="param">
+              <span class="p-label">Клипов</span>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="optClips" type="number" min="1" max="30" value="8"><button data-step="1"><i class="ti ti-plus"></i></button></div>
+            </div>
+            <div class="param">
+              <span class="p-label">Где искать</span>
+              <div class="range-in"><input id="optFrom" type="text" placeholder="с начала"><span>—</span><input id="optTo" type="text" placeholder="до конца"></div>
+            </div>
+            <div class="param grow">
+              <span class="p-label">Чат стрима</span>
+              <div class="chat-pick">
+                <button class="btn quiet sm" id="pickChat"><i class="ti ti-message-circle"></i><span id="chatName">Добавить файл чата</span></button>
+                <button class="icon-btn hidden" id="clearChat" title="Убрать чат"><i class="ti ti-x"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- progress of a run -->
+        <div class="job hidden" id="job">
+          <div class="job-head">
+            <div class="job-title">
+              <span class="job-kind" id="jobKind"><i class="ti ti-link"></i></span>
+              <div>
+                <div class="jt" id="jobTitle">Открываю видео…</div>
+                <div class="js" id="jobSub"></div>
+              </div>
+            </div>
+            <div class="job-right">
+              <div class="pct" id="jobPct">0%</div>
+              <button class="btn quiet sm" id="stop"><i class="ti ti-player-stop"></i>Остановить</button>
+            </div>
+          </div>
+          <div class="track" id="track"></div>
+          <div class="job-foot">
+            <span id="jobStage"></span>
+            <span id="jobTime"></span>
+          </div>
+          <div class="job-err hidden" id="jobErr"></div>
+        </div>
+
+        <div class="block hidden" id="liveBlock">
+          <div class="block-head"><h3>Готовые клипы</h3><button class="btn quiet sm" id="openLive"><i class="ti ti-movie"></i>Открыть нарезку</button></div>
+          <div class="grid" id="liveGrid"></div>
+        </div>
+
+        <div class="block" id="recentBlock">
+          <div class="block-head"><h3>Последние нарезки</h3><button class="link" data-goto="library">Все клипы</button></div>
+          <div class="recent" id="recent"></div>
+        </div>
+
+        <div class="how" id="how">
+          <div class="how-step"><b>1</b><div><h4>Слушает стрим целиком</h4><p>Скачивается только звук. Нейросеть ищет смех, крики, выстрелы и всплески громкости, а если есть чат — его реакцию.</p></div></div>
+          <div class="how-step"><b>2</b><div><h4>Понимает речь</h4><p>Whisper распознаёт фразы вокруг лучших моментов. Клип начинается и кончается на паузе, а не на полуслове.</p></div></div>
+          <div class="how-step"><b>3</b><div><h4>Монтирует вертикально</h4><p>Вебка сверху, игра снизу, субтитры по словам. Скачиваются только нужные куски, монтаж на видеокарте.</p></div></div>
+        </div>
+      </div>
+
+      <!-- ---------- LIBRARY ---------- -->
+      <div class="page" id="page-library">
+        <div class="lib">
+          <div class="lib-list" id="projList"></div>
+          <div class="lib-main">
+            <div class="empty" id="projEmpty">
+              <i class="ti ti-movie"></i>
+              <h3>Здесь будут твои нарезки</h3>
+              <p>Каждая нарезка — это папка с клипами. Выбери её слева или сделай новую.</p>
+              <button class="btn gold" data-goto="new"><i class="ti ti-scissors"></i>Нарезать видео</button>
+            </div>
+            <div id="projView" class="hidden">
+              <div class="proj-head">
+                <div>
+                  <h2 id="projTitle"></h2>
+                  <div class="meta" id="projMeta"></div>
+                </div>
+                <div class="proj-acts">
+                  <button class="btn quiet sm" id="projFolder"><i class="ti ti-folder-open"></i>Папка</button>
+                  <button class="icon-btn danger" id="projDelete" title="Удалить нарезку"><i class="ti ti-trash"></i></button>
+                </div>
+              </div>
+              <div class="grid" id="projGrid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- SETTINGS ---------- -->
+      <div class="page" id="page-settings">
+        <div class="settings" id="settingsForm">
+
+          <section class="set-sec">
+            <h3>Клипы</h3>
+            <div class="row-s"><div><b>Сколько клипов делать</b><small>Можно поменять перед каждой нарезкой</small></div>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="clips" type="number" min="1" max="30"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+            <div class="row-s"><div><b>Длина клипа</b><small>Минимум, к чему стремиться и максимум, в секундах</small></div>
+              <div class="trio"><label><input data-k="min_len" type="number" min="5" max="170"><span>мин</span></label><label><input data-k="target_len" type="number" min="8" max="170"><span>цель</span></label><label><input data-k="max_len" type="number" min="10" max="180"><span>макс</span></label></div></div>
+            <div class="row-s"><div><b>Расстояние между моментами</b><small>Чтобы клипы не повторяли одну и ту же сцену</small></div>
+              <div class="unit"><input data-k="min_gap" type="number" min="10" max="600"><span>сек</span></div></div>
+            <div class="row-s"><div><b>Пропустить начало и конец стрима</b><small>Заставка, «всем привет» и прощание</small></div>
+              <div class="trio two"><label><input data-k="skip_start" type="number" min="0"><span>начало, с</span></label><label><input data-k="skip_end" type="number" min="0"><span>конец, с</span></label></div></div>
+            <div class="row-s"><div><b>Язык речи</b><small>Для распознавания субтитров</small></div>
+              <div class="select"><select data-k="language"><option value="ru">Русский</option><option value="en">English</option><option value="uk">Українська</option><option value="">Определять сам</option></select></div></div>
+          </section>
+
+          <section class="set-sec">
+            <h3>Что считать ярким моментом</h3>
+            <p class="sec-note">Чем правее ползунок, тем сильнее этот сигнал влияет на выбор. Музыка работает наоборот: при отрицательном значении клипы с долгой музыкой (казино, фон) попадаются реже.</p>
+            <div class="row-s"><div><b>Смех</b></div><div class="slider"><input data-k="w_laugh" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Крики и возгласы</b></div><div class="slider"><input data-k="w_scream" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Эмоции в речи</b><small>Мат, «что?!», быстрая речь</small></div><div class="slider"><input data-k="w_words" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Резкая громкость</b></div><div class="slider"><input data-k="w_loud" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Выстрелы и взрывы</b></div><div class="slider"><input data-k="w_gun" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Аплодисменты и толпа</b></div><div class="slider"><input data-k="w_hype" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Активность чата</b><small>Если добавлен файл чата</small></div><div class="slider"><input data-k="w_chat" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Музыка</b></div><div class="slider"><input data-k="w_music" type="range" min="-3" max="1" step="0.1"><output></output></div></div>
+          </section>
+
+          <section class="set-sec">
+            <h3>Кадр</h3>
+            <div class="row-s"><div><b>Раскладка</b><small>«Сама» ищет вебку на кадрах стрима</small></div>
+              <div class="select"><select data-k="layout">
+                <option value="auto">Сама</option><option value="facecam">Вебка сверху, игра снизу</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option>
+              </select></div></div>
+            <div class="row-s"><div><b>Высота вебки</b><small>Доля экрана в раскладке «вебка + игра»</small></div><div class="slider"><input data-k="cam_share" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></div>
+          </section>
+
+          <section class="set-sec">
+            <h3>Субтитры</h3>
+            <div class="row-s"><div><b>Делать субтитры</b></div><label class="switch"><input data-k="subtitles" type="checkbox"><span></span></label></div>
+            <div class="row-s"><div><b>Стиль</b></div><div class="select"><select data-k="sub_style" id="s_style"></select></div></div>
+            <div class="row-s"><div><b>Шрифт</b></div><div class="select"><select data-k="sub_font" id="s_font"></select></div></div>
+            <div class="row-s"><div><b>Размер</b></div><div class="slider"><input data-k="sub_size" type="range" min="50" max="130" step="1"><output></output></div></div>
+            <div class="row-s"><div><b>Слов на экране</b><small>Сколько слов видно одновременно</small></div>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="sub_words" type="number" min="1" max="6"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+            <div class="row-s"><div><b>Заглавными буквами</b></div><label class="switch"><input data-k="sub_upper" type="checkbox"><span></span></label></div>
+          </section>
+
+          <section class="set-sec">
+            <h3>Качество и скорость</h3>
+            <div class="row-s"><div><b>Качество исходника</b><small>Какое видео скачивать с платформы</small></div>
+              <div class="select"><select data-k="max_height"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option></select></div></div>
+            <div class="row-s"><div><b>Монтаж</b><small>На видеокарте в несколько раз быстрее</small></div>
+              <div class="select"><select data-k="encoder"><option value="auto">Видеокарта, если есть</option><option value="nvenc">Видеокарта NVIDIA</option><option value="x264">Процессор</option></select></div></div>
+            <div class="row-s"><div><b>Качество клипов</b><small>Меньше — лучше картинка и тяжелее файл. Обычно 18–24</small></div>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="quality" type="number" min="14" max="32"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+            <div class="row-s"><div><b>Распознавать речь всего стрима</b><small>Точнее выбирает моменты, но дольше в несколько раз</small></div><label class="switch"><input data-k="full_analysis" type="checkbox"><span></span></label></div>
+          </section>
+
+          <section class="set-sec">
+            <h3>Папка</h3>
+            <div class="row-s"><div><b>Куда сохранять клипы</b><small id="outPath"></small></div><button class="btn quiet sm" id="pickOut"><i class="ti ti-folder"></i>Изменить</button></div>
+          </section>
+
+          <div class="set-foot"><button class="link danger" id="resetSettings">Вернуть настройки по умолчанию</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- EDITOR (covers the main area) ---------- -->
+    <div class="editor hidden" id="editor">
+      <header class="ed-bar pywebview-drag-region">
+        <button class="icon-btn" id="edClose" title="Назад"><i class="ti ti-arrow-left"></i></button>
+        <input id="edTitle" class="ed-title" type="text" placeholder="Название клипа" spellcheck="false">
+        <span class="ed-dirty hidden" id="edDirty">Есть несохранённые изменения</span>
+        <button class="icon-btn danger" id="edDelete" title="Удалить клип"><i class="ti ti-trash"></i></button>
+        <button class="btn gold" id="edSave"><i class="ti ti-refresh"></i>Перемонтировать</button>
+      </header>
+      <div class="ed-body">
+        <div class="ed-preview">
+          <div class="phone">
+            <video id="edOut" playsinline></video>
+            <button class="play-big" id="edPlay"><i class="ti ti-player-play-filled"></i></button>
+            <div class="busy hidden" id="edBusy"><div class="ring"></div><span id="edBusyText">Монтирую…</span></div>
+          </div>
+          <div class="pv-bar">
+            <span id="pvTime">0:00 / 0:00</span>
+            <div class="pv-acts">
+              <button class="icon-btn" id="edOpen" title="Открыть в плеере"><i class="ti ti-external-link"></i></button>
+              <button class="icon-btn" id="edReveal" title="Показать в папке"><i class="ti ti-folder"></i></button>
+            </div>
+          </div>
+          <p class="ed-err hidden" id="edErr"></p>
+        </div>
+
+        <div class="ed-panel">
+          <div class="seg" id="edTabs">
+            <button data-et="cut" class="on"><i class="ti ti-scissors"></i>Обрезка</button>
+            <button data-et="look"><i class="ti ti-layout-rows"></i>Кадр</button>
+            <button data-et="subs"><i class="ti ti-badge-cc"></i>Субтитры</button>
+          </div>
+
+          <div class="et on" id="et-cut">
+            <div class="src-wrap"><video id="edSrc" class="src" playsinline></video></div>
+            <div class="cut-ctl">
+              <button class="icon-btn" id="srcPlay" title="Пуск / пауза"><i class="ti ti-player-play"></i></button>
+              <span class="tc" id="srcTime">0:00</span>
+              <div class="timeline" id="tl">
+                <div class="tl-words" id="tlWords"></div>
+                <div class="tl-sel" id="tlSel"></div>
+                <div class="tl-h" id="tlA"><span></span></div>
+                <div class="tl-h" id="tlB"><span></span></div>
+                <div class="tl-play" id="tlPlay"></div>
+              </div>
+            </div>
+            <div class="cut-info">
+              <div class="cut-nums"><span>Начало <b id="cutA">0:00</b></span><span>Конец <b id="cutB">0:00</b></span><span>Длина <b id="cutLen">0 с</b></span></div>
+              <div class="cut-btns">
+                <button class="btn quiet sm" id="cutSetA"><i class="ti ti-arrow-bar-to-right"></i>Начало здесь</button>
+                <button class="btn quiet sm" id="cutSetB">Конец здесь<i class="ti ti-arrow-bar-to-left"></i></button>
+                <button class="btn quiet sm" id="cutPlay"><i class="ti ti-player-play"></i>Проиграть клип</button>
+              </div>
+            </div>
+            <p class="note">Тяни золотые края на шкале. Серые штрихи — слова. До и после клипа скачано по 15 секунд запаса.</p>
+          </div>
+
+          <div class="et" id="et-look">
+            <div class="layouts" id="layoutSeg">
+              <button data-l="facecam"><span class="lay lay-fc"><i></i><i></i></span>Вебка + игра</button>
+              <button data-l="blur"><span class="lay lay-bl"><i></i></span>Размытый фон</button>
+              <button data-l="crop"><span class="lay lay-cr"><i></i></span>Обрезка</button>
+              <button data-l="full"><span class="lay lay-fu"><i></i></span>Чёрные поля</button>
+            </div>
+            <div class="frame-wrap" id="frameWrap">
+              <img id="frameImg" alt="">
+              <div class="cam-rect hidden" id="camRect"><div class="grip"></div><span>вебка</span></div>
+              <div class="crop-rect hidden" id="cropRect"></div>
+            </div>
+            <p class="note" id="lookHint"></p>
+            <div class="look-sliders">
+              <label class="only-facecam"><span>Высота вебки</span><div class="slider"><input id="lkCam" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></label>
+              <label><span>Приближение</span><div class="slider"><input id="lkZoom" data-fmt="x" type="range" min="1" max="2" step="0.05"><output></output></div></label>
+              <label class="only-facecam"><span>Сдвиг игры</span><div class="slider"><input id="lkGameX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
+              <label class="only-crop"><span>Сдвиг обрезки</span><div class="slider"><input id="lkFaceX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
+            </div>
+            <div class="look-acts">
+              <button class="btn quiet sm" id="lookRemember"><i class="ti ti-bookmark"></i>Запомнить для канала</button>
+              <button class="btn quiet sm" id="lookAll"><i class="ti ti-copy"></i>Применить ко всем клипам</button>
+            </div>
+          </div>
+
+          <div class="et" id="et-subs">
+            <div class="sub-grid">
+              <div class="row-s tight"><b>Субтитры</b><label class="switch"><input id="sbOn" type="checkbox"><span></span></label></div>
+              <div class="row-s tight"><b>Заглавными</b><label class="switch"><input id="sbUpper" type="checkbox"><span></span></label></div>
+              <div class="row-s tight"><b>Стиль</b><div class="select"><select id="sbStyle"></select></div></div>
+              <div class="row-s tight"><b>Шрифт</b><div class="select"><select id="sbFont"></select></div></div>
+              <div class="row-s tight"><b>Размер</b><div class="slider"><input id="sbSize" type="range" min="50" max="130" step="1"><output></output></div></div>
+              <div class="row-s tight"><b>Высота</b><div class="slider"><input id="sbPos" data-fmt="pos" type="range" min="0" max="0.95" step="0.01"><output></output></div></div>
+              <div class="row-s tight"><b>Слов на экране</b><div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="sbWords" type="number" min="1" max="6"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+            </div>
+            <h4 class="lines-h">Текст <small>исправь слова, если нейросеть ослышалась — время строки сохранится</small></h4>
+            <div class="lines" id="sbLines"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- dialog + toast -->
+<div class="dialog hidden" id="dialog">
+  <div class="dlg">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgText"></p>
+    <div class="dlg-acts"><button class="btn quiet" id="dlgCancel">Отмена</button><button class="btn gold" id="dlgOk">OK</button></div>
+  </div>
+</div>
+<div class="toast hidden" id="toast"><i class="ti ti-circle-check"></i><span></span></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# a Python of its own next to the program (not stored in git: gigabytes)
+/python/

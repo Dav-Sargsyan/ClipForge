@@ -1,0 +1,66 @@
+"""User settings, kept in %LOCALAPPDATA%\\ClipForge\\settings.json."""
+import copy
+import json
+
+from . import paths
+
+DEFAULTS = {
+    "output_dir": "",            # "" = Видео\ClipForge
+    "clips": 8,                  # how many clips to make
+    "min_len": 18,               # seconds
+    "max_len": 55,
+    "target_len": 32,            # what the clip tends to when the speech allows
+    "min_gap": 60,               # seconds between two clips' peaks
+    "skip_start": 120,           # ignore the first/last seconds of a stream (intro, outro)
+    "skip_end": 60,
+    "language": "ru",            # speech language for Whisper ("" = detect)
+    # how much each signal counts when picking moments
+    "w_loud": 1.0,               # sudden loudness
+    "w_laugh": 1.6,              # laughter (AudioSet: Laughter, Giggle, Belly laugh)
+    "w_scream": 1.3,             # screams, shouts, yells, gasps
+    "w_gun": 0.8,                # gunshots, explosions
+    "w_hype": 0.6,               # cheering, applause, crowd
+    "w_music": -0.8,             # music: background songs, casino jingles (negative = avoid)
+    "w_chat": 1.5,               # chat activity (if a chat file is given)
+    "w_words": 1.0,              # emotional words in the speech
+    # look
+    "layout": "auto",            # auto | facecam | blur | crop | full
+    "facecam": None,             # {"x","y","w","h"} normalized, None = find automatically
+    "cam_share": 0.36,           # facecam layout: part of the height for the camera
+    "game_zoom": 1.0,            # facecam/crop layouts: >1 zooms the gameplay in
+    "subtitles": True,
+    "sub_style": "pop",          # see subtitles.STYLES
+    "sub_font": "Montserrat Black",
+    "sub_size": 84,
+    "sub_upper": True,
+    "sub_words": 3,              # max words on screen at once
+    "sub_pos": 0.0,              # 0 = automatic; otherwise vertical position 0..1
+    "max_height": 1080,          # source quality to download
+    "encoder": "auto",           # auto | nvenc | x264
+    "quality": 21,               # lower = better (CQ/CRF)
+    "full_analysis": False,      # transcribe the whole stream, not only candidate moments (slow)
+    "ffmpeg_dir": "",
+    "models_dir": "",
+    "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
+}
+
+
+def load():
+    s = copy.deepcopy(DEFAULTS)
+    try:
+        s.update(json.loads(paths.SETTINGS.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def save(s):
+    paths.ensure_dirs()
+    clean = {k: s[k] for k in DEFAULTS if k in s}
+    tmp = paths.SETTINGS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(clean, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(paths.SETTINGS)
+
+
+def output_dir(s):
+    return s.get("output_dir") or paths.default_output()

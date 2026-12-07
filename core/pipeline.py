@@ -1,0 +1,240 @@
+"""One run: link or file → analysis → best moments → vertical clips with subtitles.
+
+Everything about a run is kept in <output>/<date title>/project.json, so clips can be edited and
+re-rendered later (the downloaded pieces have a margin around each clip for moving its edges)."""
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import audio, chat, events, facecam, paths, render, scoring, settings as cfg, sources, transcribe
+from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
+from .log import log, log_exc
+from .sources import Cancelled
+
+MARGIN = 15.0   # seconds of extra video kept before/after each clip for the editor
+
+
+
+class Job:
+    def __init__(self, text, s, chat_file=None, clips=None, range_=None):
+        self.text, self.s, self.chat_file = text, s, chat_file
+        self.want = int(clips or s["clips"])
+        self.range = range_                    # optional (from, to) seconds of the source to look in
+        self.cancel = threading.Event()
+        self.state = {"running": True, "stage": "", "label": "", "progress": 0.0, "detail": "",
+                      "error": "", "project": None, "done": False, "started": time.time()}
+        self._stage_base = 0.0
+        self._stage_span = 0.0
+
+    # --- progress ---
+    def stage(self, key, detail=""):
+        base = 0.0
+        for k, label, share in STAGES:
+            if k == key:
+                self._stage_base, self._stage_span = base, share
+                self.state.update(stage=k, label=label, detail=detail, progress=round(base, 4))
+                log(f"stage: {label} {detail}")
+                return
+            base += share
+
+    def part(self, p, detail=None, speed=None):
+        self.state["progress"] = round(self._stage_base + self._stage_span * min(max(p, 0), 1), 4)
+        if detail is not None:
+            self.state["detail"] = detail
+        if speed:
+            self.state["detail"] = f"{speed / 2**20:.1f} МБ/с"
+
+    def check(self):
+        if self.cancel.is_set():
+            raise Cancelled()
+
+    # --- the run ---
+    def run(self):
+        try:
+            self._run()
+            self.state.update(progress=1.0, label="Готово", detail="")
+        except Cancelled:
+            self.state.update(error="Остановлено", label="Остановлено")
+        except Exception as e:
+            log_exc("job failed")
+            self.state.update(error=str(e) or type(e).__name__, label="Ошибка")
+        finally:
+            transcribe.unload()
+            self.state.update(running=False, done=True)
+
+    def _run(self):
+        s = self.s
+        paths.ensure_dirs()
+        self.stage("resolve")
+        src = sources.resolve(self.text, s)
+        log(f"source: {src}")
+        self.state.update(title=src["title"], kind=src["kind"], channel=src.get("channel", ""),
+                          duration=src["duration"])
+        if src["duration"] < 20:
+            raise ValueError("Видео слишком короткое")
+        work = paths.WORK / safe_name(f"{src['kind']}_{src['id']}", 80)
+        work.mkdir(parents=True, exist_ok=True)
+
+        self.stage("audio")
+        pcm_path = sources.download_audio(src, work / "audio.pcm", s,
+                                          lambda p, sp=None: self.part(p, speed=sp), self.cancel)
+        pcm = audio.load(pcm_path)
+        duration = len(pcm) / audio.SR
+        self.check()
+
+        self.stage("events")
+        loud = audio.loudness(pcm)
+        ev_file = work / "events.npz"
+        if ev_file.exists():
+            ev = dict(np.load(ev_file))
+        else:
+            ev = events.analyze(pcm, s, lambda p: self.part(p), self.cancel, loud=loud)
+            tmp = work / "events.tmp.npz"       # a stopped run must not leave a broken cache
+            np.savez_compressed(tmp, **ev)
+            tmp.replace(ev_file)
+        chat_total = chat_funny = None
+        if self.chat_file:
+            msgs = chat.load(self.chat_file)
+            log(f"chat: {len(msgs)} messages")
+            if msgs:
+                chat_total, chat_funny = chat.activity(msgs, len(loud) - 1)
+        f = scoring.features(loud, ev, chat_total, chat_funny)
+        score = scoring.combine(f, s)
+        if self.range:
+            a, b = int(self.range[0]), int(self.range[1])
+            score[:max(0, a)] = -1e9
+            score[b:] = -1e9
+
+        self.stage("speech")
+        n_cand = min(45, max(self.want * 3, self.want + 4))
+        peaks = scoring.candidates(score, duration, s, n_cand)
+        log(f"candidates: {peaks}")
+        if not peaks:
+            raise RuntimeError("Не нашёл ярких моментов: попробуй снизить «мин. длину» или убрать ограничения")
+        lang = s.get("language") or None
+        cands = []
+        for i, t in enumerate(peaks):
+            self.check()
+            self.part(i / len(peaks), f"момент {i + 1} из {len(peaks)}")
+            a = max(0.0, t - s["max_len"] - 3)
+            b = min(duration, t + s["max_len"] * 0.7)
+            ws = transcribe.words(audio.piece(pcm, a, b), a, lang, s)
+            start, end = scoring.boundaries(ws, t, s, duration)
+            base = float(np.mean(score[int(start):int(end) + 1])) * 0.5 + float(score[t])
+            wsc = scoring.word_score(ws, max(start, t - 12), min(end, t + 8))
+            cands.append({"peak": t, "start": start, "end": end, "words": ws, "words_range": [a, b],
+                          "score": round(base + s["w_words"] * wsc, 3), "title": scoring.title(ws, start, end, t),
+                          "signals": {k: round(float(v[t]), 2) for k, v in f.items()}})
+        cands.sort(key=lambda c: -c["score"])
+        chosen = []
+        for c in cands:
+            if all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in chosen):
+                chosen.append(c)
+            if len(chosen) >= self.want:
+                break
+        log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
+
+        # the project folder
+        out_root = Path(cfg.output_dir(s))
+        pdir = out_root / safe_name(time.strftime("%Y-%m-%d %H-%M ") + src["title"], 80)
+        (pdir / "_src").mkdir(parents=True, exist_ok=True)
+        proj = {"dir": str(pdir), "source": src, "created": time.time(), "work": str(work), "clips": [],
+                "duration": duration}
+        if chat_total is not None:
+            proj["chat_file"] = str(self.chat_file)
+
+        self.stage("video")
+        for i, c in enumerate(chosen):
+            self.check()
+            n = i + 1
+            seg = pdir / "_src" / f"clip{n:02d}.mp4"
+            a, b = max(0.0, c["start"] - MARGIN), min(duration, c["end"] + MARGIN)
+            sub = lambda p, sp=None, i=i: self.part((i + p) / len(chosen), f"клип {i + 1} из {len(chosen)}"
+                                                    + (f" · {sp / 2**20:.1f} МБ/с" if sp else ""))
+            sources.download_section(src, a, b, seg, s, sub, self.cancel)
+            seg_audio = audio.extract(seg, settings=s)
+            real, conf = audio.align(pcm, seg_audio, a)
+            log(f"clip {n}: asked {a:.2f}, piece starts at {real:.2f} (match {conf:.2f})")
+            if conf < 0.3:
+                real = a
+            c.update(n=n, id=f"c{n:02d}", seg_file=str(seg), seg_start=round(real, 3),
+                     seg_end=round(real + len(seg_audio) / audio.SR, 3))
+            proj["clips"].append(c)
+            save_project(proj)
+
+        self.stage("layout")
+        key = f"{src['kind']}:{src['channel']}" if src.get("channel") else None
+        remembered = s.get("channels", {}).get(key) if key else None
+        if s.get("layout") not in (None, "", "auto"):
+            look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": 0.5}
+            if look["layout"] == "facecam" and not look["facecam"]:
+                look = dict(facecam.detect(self._frames(proj)), layout="facecam")
+        elif remembered:
+            look = dict(remembered)
+        else:
+            look = facecam.detect(self._frames(proj))
+        log(f"layout: {look}")
+        proj["look"] = look
+        for c in proj["clips"]:
+            c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
+        save_project(proj)
+
+        self.stage("render")
+        self.state["project"] = str(pdir)
+        for i, c in enumerate(proj["clips"]):
+            self.check()
+            out = pdir / f"{c['n']:02d} {safe_name(c['title'], 50) if c['title'] else 'клип'}.mp4"
+            render.render(c, s, out, lambda p, i=i: self.part((i + p) / len(proj["clips"]),
+                                                                f"клип {i + 1} из {len(proj['clips'])}"),
+                          self.cancel)
+            c["file"] = str(out)
+            c["thumb"] = str(out.with_suffix(".jpg"))
+            c["rendered"] = time.time()
+            save_project(proj)
+        log(f"done: {pdir}")
+
+    def _frames(self, proj):
+        out = []
+        for c in proj["clips"]:
+            seg_len = c["seg_end"] - c["seg_start"]
+            out.append((c["seg_file"], [seg_len * k for k in (0.25, 0.5, 0.75)]))
+        return out
+
+
+# --- editing a clip afterwards ---
+
+def rerender(proj, clip_id, changes, s, progress=None):
+    c = next(c for c in proj["clips"] if c["id"] == clip_id)
+    for k in ("start", "end", "layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "title", "subs"):
+        if k in changes:
+            c[k] = changes[k]
+    c["start"] = max(c["seg_start"], float(c["start"]))
+    c["end"] = min(c["seg_end"], float(c["end"]))
+    if c["end"] - c["start"] < 2:
+        raise ValueError("Клип слишком короткий")
+    if "words" in changes:
+        c["words"] = changes["words"]
+    elif c["start"] < c["words_range"][0] or c["end"] > c["words_range"][1]:
+        # the edges moved past the transcribed part: transcribe the whole downloaded piece
+        samples = audio.extract(c["seg_file"], settings=s)
+        c["words"] = transcribe.words(samples, c["seg_start"], s.get("language") or None, s)
+        c["words_range"] = [c["seg_start"], c["seg_end"]]
+        transcribe.unload()
+    pdir = Path(proj["dir"])
+    old = Path(c["file"]) if c.get("file") else None
+    out = pdir / f"{c['n']:02d} {safe_name(c['title'], 50) if c.get('title') else 'клип'}.mp4"
+    render.render(c, s, out, progress)
+    if old and old != out and old.exists():
+        old.unlink(missing_ok=True)
+        old.with_suffix(".jpg").unlink(missing_ok=True)
+        old.with_suffix(".ass").unlink(missing_ok=True)
+    c["file"], c["thumb"], c["rendered"] = str(out), str(out.with_suffix(".jpg")), time.time()
+    save_project(proj)
+    return c
+
+
+def clear_work(src_work):
+    shutil.rmtree(src_work, ignore_errors=True)
