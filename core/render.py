@@ -91,8 +91,7 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
     offset = max(0.0, clip["start"] - clip["seg_start"])
     dur = clip["end"] - clip["start"]
     fc = video_filter(layout, W, H, opts)
-    sub_opts = dict(settings)
-    sub_opts.update(clip.get("subs") or {})
+    sub_opts = subtitles.merge(settings, clip.get("subs"))
     ass = out_mp4.with_suffix(".ass")
     if sub_opts.get("subtitles", True) and clip.get("words"):
         ass.write_text(subtitles.build(clip["words"], clip["start"], clip["end"], sub_opts, layout), encoding="utf-8")
@@ -134,6 +133,22 @@ def thumb(video, at, settings):
                     "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", str(out)],
                    capture_output=True, creationflags=0x08000000)
     return out
+
+
+def still(clip, settings, at, out_jpg, width=540):
+    """One frame of the clip in its layout, without subtitles: the page draws the subtitles live on top."""
+    seg = clip["seg_file"]
+    _, W, H = probe_local(seg, settings)
+    opts = dict(settings)
+    opts.update({k: clip[k] for k in ("facecam", "face_x", "game_x", "cam_share", "game_zoom") if clip.get(k) is not None})
+    layout = clip.get("layout") or "blur"
+    if layout == "facecam" and not opts.get("facecam"):
+        layout = "blur"
+    fc = video_filter(layout, W, H, opts)[:-3] + f"[v0];[v0]scale={width}:-2[v]"
+    subprocess.run([paths.ffmpeg(settings), "-v", "error", "-y", "-ss", f"{at:.2f}", "-i", str(seg),
+                    "-filter_complex", fc, "-map", "[v]", "-frames:v", "1", "-q:v", "3", str(out_jpg)],
+                   capture_output=True, creationflags=0x08000000)
+    return out_jpg
 
 
 def frame(video, at, settings, out_jpg, width=960):

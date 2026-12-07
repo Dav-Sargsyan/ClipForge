@@ -67,8 +67,7 @@ def main():
     mode, task_file = sys.argv[1], sys.argv[2]
     task = json.loads(Path(task_file).read_text(encoding="utf-8"))
     s = task.get("settings") or {}
-    os.environ["PATH"] = os.pathsep.join([str(paths.ffmpeg_dir(s)), str(paths.KLIPPER / "bin"),
-                                          os.environ.get("PATH", "")])
+    paths.add_tools_to_path(s)
     log(f"worker {mode} started (pid {os.getpid()})")
     try:
         {"run": run, "rerender": rerender}[mode](task)

@@ -30,6 +30,11 @@
       <div class="rj-bar"><div id="rjBar"></div></div>
       <div class="rj-sub" id="rjSub"></div>
     </div>
+    <button class="rail-upd hidden" id="updCard">
+      <div class="ru-top"><i class="ti ti-sparkles"></i><span id="updTitle">Новая версия</span></div>
+      <div class="rj-bar hidden" id="updBarBox"><div id="updBar"></div></div>
+      <div class="ru-sub" id="updSub">Скачается только код программы</div>
+    </button>
     <div class="rail-foot">
       <div class="hw" id="hw"><i class="ti ti-cpu"></i><span>Проверяю видеокарту…</span></div>
       <button class="foot-link" id="openOut"><i class="ti ti-folder"></i><span id="outName">Папка с клипами</span></button>
@@ -199,13 +204,14 @@
 
           <section class="set-sec">
             <h3>Субтитры</h3>
-            <div class="row-s"><div><b>Делать субтитры</b></div><label class="switch"><input data-k="subtitles" type="checkbox"><span></span></label></div>
-            <div class="row-s"><div><b>Стиль</b></div><div class="select"><select data-k="sub_style" id="s_style"></select></div></div>
-            <div class="row-s"><div><b>Шрифт</b></div><div class="select"><select data-k="sub_font" id="s_font"></select></div></div>
-            <div class="row-s"><div><b>Размер</b></div><div class="slider"><input data-k="sub_size" type="range" min="50" max="130" step="1"><output></output></div></div>
-            <div class="row-s"><div><b>Слов на экране</b><small>Сколько слов видно одновременно</small></div>
-              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="sub_words" type="number" min="1" max="6"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
-            <div class="row-s"><div><b>Заглавными буквами</b></div><label class="switch"><input data-k="sub_upper" type="checkbox"><span></span></label></div>
+            <div class="row-s"><div><b>Делать субтитры</b><small>Стиль ниже. Его можно поменять и у отдельного клипа в редакторе.</small></div><label class="switch"><input data-k="subtitles" type="checkbox"><span></span></label></div>
+            <div class="studio">
+              <div class="sd" id="sdSettings"></div>
+              <div class="studio-pv">
+                <div class="sub-phone" id="setPhone"><img id="setStill" alt=""><div class="sp-layer" id="setSubs"></div></div>
+                <p class="note">Так текст будет выглядеть в клипе. Тяни его мышкой выше или ниже.</p>
+              </div>
+            </div>
           </section>
 
           <section class="set-sec">
@@ -224,6 +230,13 @@
             <div class="row-s"><div><b>Куда сохранять клипы</b><small id="outPath"></small></div><button class="btn quiet sm" id="pickOut"><i class="ti ti-folder"></i>Изменить</button></div>
           </section>
 
+          <section class="set-sec">
+            <h3>Программа</h3>
+            <div class="row-s"><div><b>ClipForge <span id="appVer"></span></b><small id="updStatus">Обновления приходят с GitHub и весят несколько мегабайт: нейросети заново не скачиваются</small></div>
+              <button class="btn quiet sm" id="updCheck"><i class="ti ti-refresh"></i>Проверить обновления</button></div>
+            <div class="row-s"><div><b>Проверять при запуске</b><small>Скачивание и перезапуск только по кнопке</small></div><label class="switch"><input data-k="auto_update" type="checkbox"><span></span></label></div>
+          </section>
+
           <div class="set-foot"><button class="link danger" id="resetSettings">Вернуть настройки по умолчанию</button></div>
         </div>
       </div>
@@ -240,8 +253,15 @@
       </header>
       <div class="ed-body">
         <div class="ed-preview">
-          <div class="phone">
+          <div class="seg sm pv-mode" id="pvMode">
+            <button data-m="live" title="Как будет выглядеть с изменениями: собирается на лету"><i class="ti ti-eye"></i>Превью</button>
+            <button data-m="final" class="on" title="Смонтированный файл"><i class="ti ti-movie"></i>Готовый клип</button>
+          </div>
+          <div class="phone" id="edPhone">
             <video id="edOut" playsinline></video>
+            <canvas id="pvCanvas" width="540" height="960" class="hidden"></canvas>
+            <div class="sp-layer hidden" id="pvSubs"></div>
+            <video id="pvSrc" class="hidden" playsinline preload="auto"></video>
             <button class="play-big" id="edPlay"><i class="ti ti-player-play-filled"></i></button>
             <div class="busy hidden" id="edBusy"><div class="ring"></div><span id="edBusyText">Монтирую…</span></div>
           </div>
@@ -312,15 +332,11 @@
           </div>
 
           <div class="et" id="et-subs">
-            <div class="sub-grid">
-              <div class="row-s tight"><b>Субтитры</b><label class="switch"><input id="sbOn" type="checkbox"><span></span></label></div>
-              <div class="row-s tight"><b>Заглавными</b><label class="switch"><input id="sbUpper" type="checkbox"><span></span></label></div>
-              <div class="row-s tight"><b>Стиль</b><div class="select"><select id="sbStyle"></select></div></div>
-              <div class="row-s tight"><b>Шрифт</b><div class="select"><select id="sbFont"></select></div></div>
-              <div class="row-s tight"><b>Размер</b><div class="slider"><input id="sbSize" type="range" min="50" max="130" step="1"><output></output></div></div>
-              <div class="row-s tight"><b>Высота</b><div class="slider"><input id="sbPos" data-fmt="pos" type="range" min="0" max="0.95" step="0.01"><output></output></div></div>
-              <div class="row-s tight"><b>Слов на экране</b><div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="sbWords" type="number" min="1" max="6"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+            <div class="sb-top">
+              <label class="sb-on"><span class="switch"><input id="sbOn" type="checkbox"><span></span></span><b>Субтитры в этом клипе</b></label>
+              <button class="btn quiet sm" id="sbDefault" title="Новые нарезки будут с этим стилем"><i class="ti ti-star"></i>Сделать стилем по умолчанию</button>
             </div>
+            <div class="sd" id="sdEditor"></div>
             <h4 class="lines-h">Текст <small>исправь слова, если нейросеть ослышалась — время строки сохранится</small></h4>
             <div class="lines" id="sbLines"></div>
           </div>
@@ -339,6 +355,7 @@
   </div>
 </div>
 <div class="toast hidden" id="toast"><i class="ti ti-circle-check"></i><span></span></div>
+<script src="subs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

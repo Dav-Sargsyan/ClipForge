@@ -1,0 +1,22 @@
+# What ClipForge needs on top of PyTorch. setup.exe installs torch first
+# (from https://download.pytorch.org/whl/cu128 with an NVIDIA card, /whl/cpu without), then this file.
+# An update reinstalls these only when this file changes.
+faster-whisper==1.2.1
+ctranslate2==4.9.0
+transformers==5.22.2
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.4.0
+av==19.0.2
+onnxruntime==1.31.1
+numpy==2.5.4
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+requests==2.34.2
+yt-dlp==2026.11.23
+yt-dlp-ejs==0.8.0
+bottle==0.13.4
+pywebview==6.2.1
+pythonnet==3.2.1
+clr_loader==0.3.1
+proxy_tools==0.1.0

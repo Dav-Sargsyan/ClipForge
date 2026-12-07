@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--to")
     a = ap.parse_args()
     s = settings.load()
-    os.environ["PATH"] = str(paths.ffmpeg_dir(s)) + os.pathsep + os.environ.get("PATH", "")
+    paths.add_tools_to_path(s)
     rng = (hms(a.frm or 0), hms(a.to)) if a.to else None
     job = Job(a.source, s, a.chat, a.clips, rng)
     t = threading.Thread(target=job.run, daemon=True)

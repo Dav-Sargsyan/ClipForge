@@ -29,14 +29,26 @@ DEFAULTS = {
     "cam_share": 0.36,           # facecam layout: part of the height for the camera
     "game_zoom": 1.0,            # facecam/crop layouts: >1 zooms the gameplay in
     "subtitles": True,
-    "sub_style": "pop",          # see subtitles.STYLES
+    # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
+    "sub_style": "pop",
     "sub_font": "Montserrat Black",
     "sub_size": 84,
     "sub_upper": True,
     "sub_words": 3,              # max words on screen at once
+    "sub_color": "#FFFFFF",      # the text
+    "sub_hl": "#FFE500",         # the spoken word
+    "sub_outline_color": "#000000",
+    "sub_outline": 7,
+    "sub_shadow": 3,
+    "sub_box": "none",           # none | line | word: a background under the line or the spoken word
+    "sub_box_color": "#000000",
+    "sub_box_alpha": 0.6,
+    "sub_effect": "pop",         # see subtitles.EFFECTS
+    "sub_anim": "none",          # see subtitles.ANIMS
     "sub_pos": 0.0,              # 0 = automatic; otherwise vertical position 0..1
     "max_height": 1080,          # source quality to download
     "encoder": "auto",           # auto | nvenc | x264
+    "auto_update": True,         # look for a new version on start
     "quality": 21,               # lower = better (CQ/CRF)
     "full_analysis": False,      # transcribe the whole stream, not only candidate moments (slow)
     "ffmpeg_dir": "",
@@ -48,9 +60,15 @@ DEFAULTS = {
 def load():
     s = copy.deepcopy(DEFAULTS)
     try:
-        s.update(json.loads(paths.SETTINGS.read_text(encoding="utf-8")))
+        stored = json.loads(paths.SETTINGS.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        pass
+        stored = {}
+    if stored and "sub_effect" not in stored:
+        # settings from before the look had colours and effects: start from the preset that was chosen
+        from .subtitles import PRESETS
+        p = PRESETS.get(stored.get("sub_style")) or PRESETS["pop"]
+        s.update({"sub_" + k: v for k, v in p.items() if k != "name"})
+    s.update(stored)
     return s
 
 

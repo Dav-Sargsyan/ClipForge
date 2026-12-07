@@ -135,6 +135,7 @@ function showPage(name) {
   $("scroll").scrollTop = 0;
   if (name === "library") loadLibrary();
   if (name === "new") loadRecent();
+  if (name === "settings") openSubStudio();
 }
 document.querySelectorAll(".nav-item").forEach((b) => b.onclick = async () => {
   if (!$("editor").classList.contains("hidden")) { if (!(await closeEditor())) return; }
@@ -146,6 +147,7 @@ document.addEventListener("click", (e) => { const g = e.target.closest("[data-go
 window.addEventListener("pywebviewready", async () => {
   INIT = await api("init");
   S = INIT.settings;
+  loadSubFonts(INIT.fonts);
   $("optClips").value = S.clips;
   setupWindow();
   fillSettings();
@@ -160,6 +162,8 @@ window.addEventListener("pywebviewready", async () => {
     box.innerHTML = h.gpu ? `<i class="ti ti-bolt"></i><span title="${esc(h.gpu)}">${esc(h.gpu.replace("NVIDIA GeForce ", ""))}${h.nvenc ? ", монтаж на GPU" : ""}</span>`
                           : `<i class="ti ti-cpu"></i><span>Без видеокарты NVIDIA</span>`;
   })();
+  $("appVer").textContent = INIT.version;
+  pollUpdate(); setTimeout(pollUpdate, 7000);   // the window checks GitHub 4 s after start
   const st = await api("state");
   if (st && st.running) startPolling();
 });
@@ -406,8 +410,7 @@ $("openOut").onclick = () => api("open_output");
 
 // ---------- settings ----------
 function fillSettings() {
-  $("s_style").innerHTML = Object.entries(INIT.styles).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
-  $("s_font").innerHTML = INIT.fonts.map((f) => `<option>${esc(f)}</option>`).join("");
+  if (setDesigner) { setDesigner.sync(); setPv.setLook(lookOf(S), setCtx); }
   document.querySelectorAll("#settingsForm [data-k]").forEach((inp) => {
     const k = inp.dataset.k, v = S[k];
     if (inp.type === "checkbox") inp.checked = !!v; else inp.value = v ?? "";
@@ -429,6 +432,60 @@ function fillSettings() {
     });
   });
 }
+// ---------- updates: GitHub release → app.zip (code only) → ClipForge.exe swaps it on restart ----------
+const UPD = { st: null, timer: null };
+function mb(n) { return n ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " МБ" : ""; }
+function showUpdate(st) {
+  UPD.st = st;
+  const card = $("updCard"), show = ["available", "downloading", "ready"].includes(st.state);
+  card.classList.toggle("hidden", !show);
+  $("updBarBox").classList.toggle("hidden", st.state !== "downloading");
+  $("updBar").style.width = ((st.progress || 0) * 100) + "%";
+  if (st.state === "available") {
+    $("updTitle").textContent = "Доступна версия " + st.latest;
+    $("updSub").textContent = st.error ? "Не скачалось: " + st.error : st.can_install ? "Скачать " + mb(st.size) + ": только код программы" : "Обнови папку программы (git pull)";
+  } else if (st.state === "downloading") {
+    $("updTitle").textContent = "Скачиваю " + st.latest;
+    $("updSub").textContent = Math.round((st.progress || 0) * 100) + "%";
+  } else if (st.state === "ready") {
+    $("updTitle").textContent = "Версия " + st.latest + " готова";
+    $("updSub").textContent = "Нажми, чтобы перезапустить";
+  }
+  const s = $("updStatus");
+  if (s) s.textContent = {
+    checking: "Проверяю…",
+    latest: "Это последняя версия",
+    error: "Не получилось проверить: " + (st.error || ""),
+    available: "Доступна версия " + st.latest,
+    downloading: "Скачиваю версию " + st.latest + "…",
+    ready: "Версия " + st.latest + " скачана, перезапусти программу",
+  }[st.state] || s.textContent;
+  clearTimeout(UPD.timer);
+  if (st.state === "checking" || st.state === "downloading") UPD.timer = setTimeout(pollUpdate, 600);
+}
+async function pollUpdate() { showUpdate(await api("update_state")); }
+$("updCard").onclick = async () => {
+  const st = UPD.st;
+  if (!st) return;
+  if (st.state === "available") {
+    if (!st.can_install) { if (st.url) api("open_path", st.url); return; }
+    $("dlgText").classList.add("upd-notes");
+    const go = await ask("ClipForge " + st.latest, st.notes || "Исправления и улучшения.", "Скачать " + mb(st.size));
+    $("dlgText").classList.remove("upd-notes");
+    if (go) showUpdate(await api("update_download"));
+  } else if (st.state === "ready") {
+    if (!(await ask("Перезапустить ClipForge?", "Программа закроется и откроется уже версией " + st.latest + ". Клипы и настройки останутся.", "Перезапустить"))) return;
+    const r = await api("update_restart");
+    if (!r.ok) toast(r.error, "ti-alert-triangle", 4000);
+  }
+};
+$("updCheck").onclick = async () => {
+  showUpdate({ ...(UPD.st || {}), state: "checking" });
+  const st = await api("update_check");
+  showUpdate(st);
+  if (st.state === "latest") toast("Установлена последняя версия");
+};
+
 $("pickOut").onclick = async () => {
   const p = await api("pick_folder");
   if (!p) return;
@@ -440,9 +497,42 @@ $("resetSettings").onclick = async () => {
   S = await api("reset_settings"); INIT.settings = S; fillSettings(); $("optClips").value = S.clips; toast("Настройки сброшены");
 };
 
+// subtitles in the settings: the designer and a phone playing a sample sentence in that style
+const SAMPLE = (() => {
+  const text = "Ты видел что сейчас было? Это просто невероятно, я в шоке", out = [];
+  let t = 0.3;
+  for (const w of text.split(" ")) { const d = 0.16 + w.length * 0.035; out.push({ w, s: +t.toFixed(2), e: +(t + d).toFixed(2) }); t += d + (/[?.!]$/.test(w) ? 0.5 : 0.06); }
+  return { words: out, length: t + 0.9 };
+})();
+let setDesigner = null, setPv = null, setCtx = { layout: "blur", cam_share: 0.36 }, subSaveTimer = null, subPending = {};
+function saveSubs(ch) {
+  Object.assign(subPending, ch);
+  clearTimeout(subSaveTimer);
+  subSaveTimer = setTimeout(() => { const c = subPending; subPending = {}; api("save_settings", c); }, 350);
+}
+function openSubStudio() {
+  if (!setDesigner) {
+    setPv = new SubPreview($("setSubs"));
+    setPv.setWords(SAMPLE.words, 0, SAMPLE.length);
+    setDesigner = buildDesigner($("sdSettings"), () => S, (ch) => { Object.assign(S, ch); saveSubs(ch); setPv.setLook(lookOf(S), setCtx); });
+    dragPosition($("setSubs"), (y) => { S.sub_pos = y; saveSubs({ sub_pos: y }); setPv.setLook(lookOf(S), setCtx); setDesigner.sync(); });
+    (function tick() {
+      if ($("page-settings").classList.contains("on")) setPv.draw((performance.now() / 1000) % SAMPLE.length);
+      requestAnimationFrame(tick);
+    })();
+  }
+  setCtx = { layout: S.layout === "facecam" ? "facecam" : "blur", cam_share: +S.cam_share || 0.36 };
+  setDesigner.sync(); setPv.setLook(lookOf(S), setCtx);
+  api("sample_still").then((r) => {
+    if (!r) return;
+    $("setStill").src = r.url;
+    setCtx = { layout: r.layout, cam_share: +r.cam_share || 0.36 }; setPv.setLook(lookOf(S), setCtx);
+  });
+}
+
 // ---------- editor ----------
-let ED = null;
-const SUBKEYS = ["subtitles", "sub_style", "sub_font", "sub_size", "sub_words", "sub_upper", "sub_pos"];
+let ED = null, edDesigner = null;
+const SUBKEYS = ["subtitles", "sub_style", ...SUB_KEYS.map((k) => "sub_" + k)];
 
 document.querySelectorAll("#edTabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#edTabs button").forEach((x) => x.classList.toggle("on", x === b));
@@ -450,13 +540,22 @@ document.querySelectorAll("#edTabs button").forEach((b) => b.onclick = () => {
   if (b.dataset.et === "look") loadFrame();
   if (b.dataset.et !== "cut") $("edSrc").pause();
 });
-function dirty(v = true) { if (ED) { ED.dirty = v; $("edDirty").classList.toggle("hidden", !v); } }
+function dirty(v = true) {
+  if (!ED) return;
+  ED.dirty = v; $("edDirty").classList.toggle("hidden", !v);
+  if (v) { if (PV.mode !== "live") pvMode("live"); else pvRefresh(); }   // a change: show it at once
+}
 
 async function openEditor(folder, id) {
   let c;
   try { c = await api("get_clip", folder, id); } catch (e) { toast("Клип не найден", "ti-alert-triangle"); return; }
+  // the clip's own subtitle choices; one edited before looks had colours keeps its preset's values
+  const cs = c.subs || {}, old = cs.sub_style && !("sub_effect" in cs) && INIT.presets[cs.sub_style];
   const subs = {};
-  for (const k of SUBKEYS) subs[k] = (c.subs && k in c.subs) ? c.subs[k] : S[k];
+  for (const k of SUBKEYS) {
+    const bare = k.slice(4);
+    subs[k] = k in cs ? cs[k] : (old && bare in old && bare !== "pos" ? old[bare] : S[k]);
+  }
   ED = { folder, c, start: c.start, end: c.end, layout: c.layout || "blur",
          facecam: c.facecam ? { ...c.facecam } : null, face_x: c.face_x ?? 0.5, game_x: c.game_x ?? 0.5,
          cam_share: c.cam_share ?? S.cam_share, game_zoom: c.game_zoom ?? 1, subs,
@@ -467,18 +566,21 @@ async function openEditor(folder, id) {
   document.querySelector('#edTabs button[data-et="cut"]').click();
   for (const [k, v] of [["lkCam", ED.cam_share], ["lkZoom", ED.game_zoom], ["lkGameX", ED.game_x], ["lkFaceX", ED.face_x]]) { $(k).value = v; paintRange($(k)); }
   setLayout(ED.layout);
-  $("sbStyle").innerHTML = Object.entries(INIT.styles).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
-  $("sbFont").innerHTML = INIT.fonts.map((f) => `<option>${esc(f)}</option>`).join("");
-  $("sbOn").checked = !!subs.subtitles; $("sbStyle").value = subs.sub_style; $("sbFont").value = subs.sub_font;
-  $("sbSize").value = subs.sub_size; $("sbWords").value = subs.sub_words; $("sbUpper").checked = !!subs.sub_upper;
-  $("sbPos").value = subs.sub_pos || 0; paintRange($("sbSize")); paintRange($("sbPos"));
+  if (!edDesigner) edDesigner = buildDesigner($("sdEditor"), () => ED.subs, (ch) => {
+    Object.assign(ED.subs, ch);
+    if ("sub_words" in ch) renderLines();
+    dirty();
+  });
+  $("sbOn").checked = !!subs.subtitles; edDesigner.sync();
   $("tlWords").dataset.for = "";
+  $("pvSrc").src = c.seg_url;
+  pvMode("final");
   drawTimeline(); renderLines(); dirty(false);
   $("editor").classList.remove("hidden");
 }
 async function closeEditor() {
   if (ED && ED.dirty && !(await ask("Выйти без перемонтажа?", "Изменения этого клипа не сохранятся.", "Выйти"))) return false;
-  for (const v of [$("edSrc"), $("edOut")]) { v.pause(); v.removeAttribute("src"); v.load(); }
+  for (const v of [$("edSrc"), $("edOut"), $("pvSrc")]) { v.pause(); v.removeAttribute("src"); v.load(); }
   $("editor").classList.add("hidden"); ED = null;
   return true;
 }
@@ -486,18 +588,69 @@ $("edClose").onclick = closeEditor;
 document.addEventListener("keydown", (e) => {
   if (!ED || !$("dialog").classList.contains("hidden")) return;
   if (e.key === "Escape") closeEditor();
-  if (e.key === " " && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); togglePlay($("edOut")); }
+  if (e.key === " " && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); playPreview(); }
 });
 $("edTitle").addEventListener("input", () => dirty());
 
-// preview player
+// preview player: «Готовый клип» plays the rendered file; «Превью» builds the picture live from the source
+// piece (canvas) with the subtitles on top, so every change is visible before re-rendering
 function togglePlay(v) { v.paused ? v.play().catch(() => {}) : v.pause(); }
+const PV = { mode: "final", sub: new SubPreview($("pvSubs")), raf: 0 };
+function pvMode(m) {
+  PV.mode = m;
+  const live = m === "live";
+  document.querySelectorAll("#pvMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  $("edOut").classList.toggle("hidden", live); $("pvCanvas").classList.toggle("hidden", !live);
+  (live ? $("edOut") : $("pvSrc")).pause();
+  $("edPhone").classList.remove("playing");
+  if (live) pvRefresh(); else pvTime();
+}
+document.querySelectorAll("#pvMode button").forEach((b) => b.onclick = () => ED && pvMode(b.dataset.m));
+function pvRefresh() {
+  if (!ED) return;
+  PV.sub.setLook(lookOf(ED.subs), { layout: ED.layout, cam_share: +ED.cam_share });
+  PV.sub.setWords(ED.words, ED.start, ED.end);
+  $("pvSubs").classList.toggle("hidden", PV.mode !== "live" || !$("sbOn").checked);
+  pvDraw();
+}
+function pvDraw() {
+  if (!ED || PV.mode !== "live") return;
+  const v = $("pvSrc");
+  drawLayout($("pvCanvas"), v, ED.layout, lookChanges());
+  PV.sub.draw(v.currentTime + ED.c.seg_start - ED.start);
+  pvTime();
+}
+function pvTime() {
+  if (!ED) return;
+  if (PV.mode === "live") { const t = $("pvSrc").currentTime + ED.c.seg_start - ED.start; $("pvTime").textContent = fmt(Math.max(0, t)) + " / " + fmt(ED.end - ED.start); }
+  else { const v = $("edOut"); $("pvTime").textContent = fmt(v.currentTime) + " / " + fmt(v.duration || 0); }
+}
+function pvLoop() {
+  const v = $("pvSrc");
+  if (!ED || PV.mode !== "live" || v.paused) { PV.raf = 0; return; }
+  if (v.currentTime + ED.c.seg_start >= ED.end) v.currentTime = ED.start - ED.c.seg_start;
+  pvDraw();
+  PV.raf = requestAnimationFrame(pvLoop);
+}
+function playPreview() {
+  if (!ED) return;
+  if (PV.mode !== "live") { togglePlay($("edOut")); return; }
+  const v = $("pvSrc"), t = v.currentTime + ED.c.seg_start;
+  if (v.paused && (t < ED.start || t >= ED.end - 0.05)) v.currentTime = ED.start - ED.c.seg_start;
+  togglePlay(v);
+}
+$("pvSrc").addEventListener("loadeddata", () => { if (ED) { $("pvSrc").currentTime = ED.start - ED.c.seg_start; } });
+$("pvSrc").addEventListener("seeked", pvDraw);
+$("pvSrc").addEventListener("play", () => { $("edPhone").classList.add("playing"); if (!PV.raf) PV.raf = requestAnimationFrame(pvLoop); });
+$("pvSrc").addEventListener("pause", () => $("edPhone").classList.remove("playing"));
+$("pvCanvas").onclick = playPreview;
 $("edOut").onclick = () => togglePlay($("edOut"));
-$("edPlay").onclick = () => togglePlay($("edOut"));
-$("edOut").addEventListener("play", () => $("edOut").parentElement.classList.add("playing"));
-$("edOut").addEventListener("pause", () => $("edOut").parentElement.classList.remove("playing"));
-$("edOut").addEventListener("timeupdate", () => { const v = $("edOut"); $("pvTime").textContent = fmt(v.currentTime) + " / " + fmt(v.duration || 0); });
-$("edOut").addEventListener("loadedmetadata", () => { const v = $("edOut"); $("pvTime").textContent = "0:00 / " + fmt(v.duration); });
+$("edPlay").onclick = playPreview;
+$("edOut").addEventListener("play", () => $("edPhone").classList.add("playing"));
+$("edOut").addEventListener("pause", () => $("edPhone").classList.remove("playing"));
+$("edOut").addEventListener("timeupdate", pvTime);
+$("edOut").addEventListener("loadedmetadata", pvTime);
+dragPosition($("pvSubs"), (y) => { if (!ED) return; ED.subs.sub_pos = y; edDesigner.sync(); dirty(); });
 
 // timeline (seg_start..seg_end in stream seconds)
 function tlX(t) { const c = ED.c; return (t - c.seg_start) / (c.seg_end - c.seg_start) * 100; }
@@ -637,9 +790,15 @@ async function watchOthers(folder) {
 }
 
 // subtitles
-for (const id of ["sbOn", "sbStyle", "sbFont", "sbSize", "sbUpper", "sbPos"]) $(id).addEventListener("change", () => dirty());
-$("sbSize").addEventListener("input", () => dirty());
-$("sbWords").addEventListener("change", () => { renderLines(); dirty(); });
+$("sbOn").addEventListener("change", () => { ED.subs.subtitles = $("sbOn").checked; dirty(); });
+$("sbDefault").onclick = async () => {
+  if (!ED) return;
+  const ch = {};
+  for (const k of SUBKEYS) if (k !== "subtitles") ch[k] = ED.subs[k];
+  Object.assign(S, ch);
+  await api("save_settings", ch);
+  toast("Новые нарезки будут с этим стилем субтитров", "ti-star");
+};
 function chunksOf(words, max) {
   const out = []; let cur = [];
   for (const w of words) {
@@ -656,7 +815,7 @@ function chunksOf(words, max) {
 function renderLines() {
   const box = $("sbLines"); box.innerHTML = "";
   const inside = ED.words.filter((w) => w.e > ED.start && w.s < ED.end);
-  const groups = chunksOf(inside, parseInt($("sbWords").value) || 3);
+  const groups = chunksOf(inside, parseInt(ED.subs.sub_words) || 3);
   if (!groups.length) box.innerHTML = '<p class="note">В этом куске нет речи.</p>';
   for (const g of groups) {
     const row = el("div", "line");
@@ -677,9 +836,7 @@ function renderLines() {
   }
 }
 function subChanges() {
-  return { subtitles: $("sbOn").checked, sub_style: $("sbStyle").value, sub_font: $("sbFont").value,
-           sub_size: parseInt($("sbSize").value) || 84, sub_words: parseInt($("sbWords").value) || 3,
-           sub_upper: $("sbUpper").checked, sub_pos: parseFloat($("sbPos").value) || 0 };
+  return { ...ED.subs, subtitles: $("sbOn").checked };
 }
 
 // save = re-render
@@ -702,8 +859,9 @@ async function save() {
     if (st.error) { showEdErr(st.error); return; }
     if (ED && ED.c.id === id) {
       ED.c = st.clip; ED.words = JSON.parse(JSON.stringify(st.clip.words || [])); ED.wordsEdited = false;
-      $("edOut").src = st.clip.url; $("edOut").play().catch(() => {});
+      $("edOut").src = st.clip.url;
       $("tlWords").dataset.for = ""; drawTimeline(); renderLines(); dirty(false);
+      pvMode("final"); $("edOut").play().catch(() => {});
     }
     if (curProject === folder) openProject(folder);
     toast("Клип перемонтирован");

@@ -1,23 +1,38 @@
 """Where everything lives: our own folders, ffmpeg, the AI models.
 
-The program runs on the Python that Клиппер installed (it already has PyTorch with CUDA, faster-whisper,
-yt-dlp...), and reuses its ffmpeg and its downloaded AI models when they are there. Every path can be
-overridden in settings.json ("ffmpeg_dir", "models_dir")."""
+Installed by setup.exe the program folder looks like this:
+    ClipForge/ClipForge.exe      the launcher
+    ClipForge/app/               this code (replaced by updates)
+    ClipForge/runtime/python/    Python with PyTorch, faster-whisper, yt-dlp...
+    ClipForge/runtime/bin/       ffmpeg, ffprobe, deno
+    ClipForge/models/            whisper-large-v3-turbo, ast
+Run from a source folder next to Клиппер, it borrows Клиппер's Python, ffmpeg and models instead.
+Every path can be overridden in settings.json ("ffmpeg_dir", "models_dir")."""
 import os
 import shutil
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # the program folder
+ROOT = Path(os.path.abspath(__file__)).parent.parent   # the program code folder
 UI = ROOT / "ui"
 FONTS = ROOT / "fonts"
 OWN_MODELS = ROOT / "models"
 YUNET = OWN_MODELS / "face_detection_yunet_2023mar.onnx"
+
+
+def version():
+    try:
+        return (ROOT / "version.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "0"
 
 DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ClipForge"   # settings, cache, logs
 WORK = DATA / "work"                                                       # downloads for one job
 SETTINGS = DATA / "settings.json"
 LOG = DATA / "log.txt"
 
+INSTALL = ROOT.parent                                  # the installed program, when app/ sits in it
+RUNTIME = INSTALL / "runtime"
+INSTALLED = (RUNTIME / "python").is_dir()
 KLIPPER = ROOT.parent / "Клиппер"
 KLIPPER_MODELS = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Klipper" / "models"
 
@@ -32,7 +47,7 @@ def ffmpeg_dir(settings=None):
     candidates = []
     if settings and settings.get("ffmpeg_dir"):
         candidates.append(Path(settings["ffmpeg_dir"]))
-    candidates += [ROOT / "bin", KLIPPER / "bin"]
+    candidates += [ROOT / "bin", RUNTIME / "bin", KLIPPER / "bin"]
     for c in candidates:
         if (c / "ffmpeg.exe").exists():
             return c
@@ -55,11 +70,17 @@ def model_dir(name, settings=None):
     roots = []
     if settings and settings.get("models_dir"):
         roots.append(Path(settings["models_dir"]))
-    roots += [OWN_MODELS, KLIPPER_MODELS]
+    roots += [OWN_MODELS] + ([INSTALL / "models"] if INSTALLED else []) + [KLIPPER_MODELS]
     for r in roots:
         if (r / name / "config.json").exists():
             return r / name
     return None
+
+
+def add_tools_to_path(settings=None):
+    """ffmpeg and deno (yt-dlp solves YouTube's JavaScript with it) found by name."""
+    dirs = [str(ffmpeg_dir(settings))] + [str(d) for d in (RUNTIME / "bin", KLIPPER / "bin") if d.is_dir()]
+    os.environ["PATH"] = os.pathsep.join(dirs + [os.environ.get("PATH", "")])
 
 
 def ensure_dirs():

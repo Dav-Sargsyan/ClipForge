@@ -23,8 +23,10 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import paths, projects, render, settings as cfg, subtitles  # noqa: E402
+from core import paths, projects, render, settings as cfg, subtitles, update  # noqa: E402
 from core.log import log, log_exc  # noqa: E402
+
+APP_VERSION = paths.version()
 
 TOKEN = secrets.token_urlsafe(16)
 NO_WINDOW = 0x08000000
@@ -152,8 +154,11 @@ def start_media_server(get_roots, api=None):
     def serve(token):
         if token != TOKEN:
             bottle.abort(403)
-        p = Path(bottle.request.query.getunicode("p") or "").resolve()
-        if not any(str(p).lower().startswith(str(Path(r).resolve()).lower()) for r in get_roots()):
+        # abspath, not resolve: packaged apps see AppData through a redirect, and a resolved path would
+        # no longer start with the folder it is in. abspath still removes any "..".
+        p = Path(os.path.abspath(bottle.request.query.getunicode("p") or ""))
+        if not any(os.path.normcase(str(p)).startswith(os.path.normcase(os.path.abspath(r)) + os.sep)
+                   for r in get_roots()):
             bottle.abort(403)
         if not p.is_file():
             bottle.abort(404)
@@ -225,10 +230,13 @@ class Api:
         self._hw ={"gpu": "", "nvenc": None}
         threading.Thread(target=self._detect_hw, daemon=True).start()
         threading.Thread(target=self._edit_loop, daemon=True).start()
+        self._upd = update.Updater(APP_VERSION)
+        if self._s.get("auto_update", True):
+            threading.Thread(target=lambda: (time.sleep(4), self._upd.check()), daemon=True).start()
 
     # helpers
     def _roots(self):
-        return [cfg.output_dir(self._s), str(paths.DATA)]
+        return [cfg.output_dir(self._s), str(paths.DATA), str(paths.FONTS)]
 
     def _detect_hw(self):
         try:
@@ -256,11 +264,53 @@ class Api:
     # setup
     def init(self):
         log("page loaded, api works")
+        fonts = [dict(f, url=media_url(f["file"]) if f["file"] else "") for f in subtitles.fonts_info()]
         return {"settings": self._s, "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
-                "styles": {k: v["name"] for k, v in subtitles.STYLES.items()}, "fonts": subtitles.FONTS}
+                "presets": subtitles.PRESETS, "effects": subtitles.EFFECTS, "anims": subtitles.ANIMS,
+                "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION}
+
+    def sample_still(self):
+        """A frame of the latest clip in its layout (no subtitles), for the subtitle preview in the settings."""
+        try:
+            for pr in projects.list_projects(self._s):
+                proj = projects.load_project(pr["dir"])
+                c = next((c for c in proj["clips"] if c.get("file") and Path(c.get("seg_file", "")).exists()), None)
+                if not c:
+                    continue
+                out = paths.DATA / "preview_still.jpg"
+                key = f"{pr['dir']}|{c['id']}|{c.get('rendered')}"
+                mark = paths.DATA / "preview_still.txt"
+                if not out.exists() or not mark.exists() or mark.read_text(encoding="utf-8") != key:
+                    render.still(c, self._s, (c["start"] + c["end"]) / 2 - c["seg_start"], out)
+                    mark.write_text(key, encoding="utf-8")
+                return {"url": media_url(out), "layout": c.get("layout") or "blur",
+                        "cam_share": c.get("cam_share") or self._s.get("cam_share", 0.36)}
+        except Exception:
+            log_exc("sample still")
+        return None
 
     def hw(self):
         return self._hw
+
+    # updates (core/update.py)
+    def update_state(self):
+        return self._upd.state()
+
+    def update_check(self):
+        return self._upd.check()
+
+    def update_download(self):
+        return self._upd.download()
+
+    def update_restart(self):
+        if self._run and self._run.alive():
+            return {"ok": False, "error": "Сейчас идёт нарезка: перезапуск после неё"}
+        if any(e.get("running") or e.get("queued") for e in self._edits.values()):
+            return {"ok": False, "error": "Клип ещё пересобирается: перезапуск после него"}
+        if not self._upd.restart():
+            return {"ok": False, "error": "Обновление не готово"}
+        threading.Thread(target=lambda: (time.sleep(0.3), self.win_close()), daemon=True).start()
+        return {"ok": True}
 
     def save_settings(self, changes):
         self._s.update(changes or {})
@@ -429,7 +479,7 @@ class Api:
 
     # files
     def open_path(self, path):
-        if path and Path(path).exists():
+        if path and (Path(path).exists() or str(path).startswith("https://github.com/")):
             os.startfile(path)
         return True
 
@@ -497,6 +547,8 @@ class Api:
             log_exc("window icon")
 
     def _zoomed(self):
+        if self._window is None:
+            return False
         try:
             import ctypes
             return bool(ctypes.windll.user32.IsZoomed(int(self._window.native.Handle.ToInt64())))
@@ -549,8 +601,7 @@ def main():
         except OSError:
             pass
     api = Api()
-    os.environ["PATH"] = os.pathsep.join([str(paths.ffmpeg_dir(api._s)), str(paths.KLIPPER / "bin"),
-                                          os.environ.get("PATH", "")])
+    paths.add_tools_to_path(api._s)
     if "--web" in sys.argv:   # the interface in a browser: http://127.0.0.1:<port>/
         start_media_server(api._roots, api)
         log(f"web mode: http://127.0.0.1:{PORT}/")
