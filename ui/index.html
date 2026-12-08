@@ -59,8 +59,12 @@
       <div class="page on" id="page-new">
         <div class="source" id="drop">
           <div class="source-head">
-            <h2>Что нарезаем?</h2>
-            <p>Ссылка на запись стрима или видео. Можно просто перетащить файл в окно.</p>
+            <div class="mode-tabs" id="modeTabs">
+              <button class="on" data-mode="vod"><i class="ti ti-movie"></i>Запись или файл</button>
+              <button data-mode="live"><i class="ti ti-broadcast"></i>Эфир сейчас</button>
+            </div>
+            <h2 id="srcHead">Что нарезаем?</h2>
+            <p id="srcNote">Ссылка на запись стрима или видео. Можно просто перетащить файл в окно.</p>
           </div>
           <div class="source-bar" id="sourceBar">
             <span class="src-icon" id="srcIcon"><i class="ti ti-link"></i></span>
@@ -75,7 +79,25 @@
             <span data-k="vk"><i class="ti ti-brand-vk"></i>VK Видео</span>
             <span data-k="local"><i class="ti ti-file"></i>Файл с диска</span>
           </div>
-          <div class="params">
+          <div class="params hidden" id="liveParams">
+            <div class="param">
+              <span class="p-label">Клипов в час</span>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="optRate" type="number" min="1" max="30" value="6"><button data-step="1"><i class="ti ti-plus"></i></button></div>
+            </div>
+            <div class="param">
+              <span class="p-label">Искать моменты</span>
+              <div class="select"><select id="optEvery"><option value="3">каждые 3 минуты</option><option value="5">каждые 5 минут</option><option value="10">каждые 10 минут</option><option value="20">каждые 20 минут</option></select></div>
+            </div>
+            <div class="param">
+              <span class="p-label">Пресет</span>
+              <div class="select"><select id="optPresetLive"></select></div>
+            </div>
+            <div class="param grow">
+              <span class="p-label">Чат</span>
+              <span class="live-chat-note"><i class="ti ti-message-circle"></i>Twitch: читаю чат эфира сам, без входа в аккаунт</span>
+            </div>
+          </div>
+          <div class="params" id="vodParams">
             <div class="param">
               <span class="p-label">Клипов</span>
               <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="optClips" type="number" min="1" max="30" value="8"><button data-step="1"><i class="ti ti-plus"></i></button></div>
@@ -123,6 +145,23 @@
               <div class="select"><select id="optSubs"></select></div>
             </div>
             <button class="btn quiet sm" id="optReset" title="Всё как в настройках"><i class="ti ti-arrow-back-up"></i>Сбросить</button>
+          </div>
+          <div class="live-panel hidden" id="livePanel">
+            <div class="lp-head">
+              <span class="lp-dot" id="lpDot"></span>
+              <div class="lp-title"><b id="lpTitle">Эфир</b><span id="lpLabel"></span></div>
+              <div class="lp-acts">
+                <button class="btn quiet sm" id="lpOpen"><i class="ti ti-folder"></i>Клипы</button>
+                <button class="btn quiet sm" id="lpStop"><i class="ti ti-player-stop"></i>Остановить</button>
+              </div>
+            </div>
+            <div class="lp-stats">
+              <div><b id="lpRec">0:00</b><span>записано</span></div>
+              <div><b id="lpClips">0</b><span>клипов</span></div>
+              <div><b id="lpNext">—</b><span>следующий поиск</span></div>
+              <div><b id="lpChat">—</b><span>чат</span></div>
+            </div>
+            <p class="lp-detail" id="lpDetail"></p>
           </div>
         </div>
 

@@ -176,6 +176,26 @@ body.framed .ed-bar { padding-right: 158px; }
 
 .params { display: flex; gap: 28px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); flex-wrap: wrap; align-items: flex-end; }
 .param { display: flex; flex-direction: column; gap: 7px; }
+.mode-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 14px; }
+.mode-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
+.mode-tabs button.on { background: var(--raised2); color: var(--text); }
+.mode-tabs button[data-mode="live"].on .ti { color: #ff4d4d; }
+.live-chat-note { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; height: 36px; }
+.live-panel { margin-top: 16px; padding: 14px 16px; border-radius: var(--r-m); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.lp-head { display: flex; align-items: center; gap: 12px; }
+.lp-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
+.lp-dot.on { background: #ff3b3b; box-shadow: 0 0 0 4px rgba(255, 59, 59, .18); animation: lpPulse 1.6s ease-in-out infinite; }
+@keyframes lpPulse { 50% { box-shadow: 0 0 0 7px rgba(255, 59, 59, .05); } }
+@media (prefers-reduced-motion: reduce) { .lp-dot.on { animation: none; } }
+.lp-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lp-title b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-title span { color: var(--muted); font-size: 12.5px; }
+.lp-acts { display: flex; gap: 6px; }
+.lp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.lp-stats div { display: flex; flex-direction: column; }
+.lp-stats b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.lp-stats span { color: var(--muted); font-size: 12px; }
+.lp-detail { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; min-height: 1em; }
 .params2 { margin-top: 14px; padding-top: 0; border-top: none; gap: 18px 22px; }
 .params2 .select select { min-width: 150px; }
 .params2 .range-in input { width: 54px; }

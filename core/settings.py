@@ -92,6 +92,13 @@ DEFAULTS = {
     "preset": "",                # the preset the look was last taken from (core/presets.py)
     "rev": 2,                    # settings format (see load)
     "focus": "balanced",         # what to look for (FOCUS); "custom" = the sliders as set
+    # a live stream (core/live.py)
+    "live_rate": 6,              # clips per hour of the stream
+    "live_every": 5,             # minutes between looks at the new stretch
+    "live_keep": 2,              # hours of the recording kept back (for «свой момент» during the stream)
+    "live_wait": 180,            # seconds to wait for a dropped stream to come back before ending
+    "live_chat": True,           # read the Twitch chat (anonymously, over IRC)
+    "live_keep_after": False,    # keep the recording when the stream ends
     "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
 }
 

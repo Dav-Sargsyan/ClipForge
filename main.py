@@ -78,8 +78,10 @@ class Worker:
         tid = uuid.uuid4().hex[:10]
         self.state_file = TASKS / f"{tid}.state.json"
         self.cancel_file = TASKS / f"{tid}.cancel"
+        self.finish_file = TASKS / f"{tid}.finish"   # «finish what you are doing and end» (a live stream)
         self.task_file = TASKS / f"{tid}.task.json"
-        self.task_file.write_text(json.dumps(dict(args, state=str(self.state_file), cancel=str(self.cancel_file)),
+        self.task_file.write_text(json.dumps(dict(args, state=str(self.state_file), cancel=str(self.cancel_file),
+                                                  finish=str(self.finish_file)),
                                              ensure_ascii=False), encoding="utf-8")
         logf = open(paths.DATA / "worker.log", "a", encoding="utf-8")
         self.proc = subprocess.Popen([python_exe(), "-X", "utf8", os.path.join(ROOT, "worker.py"), mode,
@@ -127,7 +129,7 @@ class Worker:
                 self.proc.kill()
 
     def cleanup(self):
-        for f in (self.state_file, self.cancel_file, self.task_file):
+        for f in (self.state_file, self.cancel_file, self.task_file, self.finish_file):
             f.unlink(missing_ok=True)
 
 
@@ -221,6 +223,7 @@ class Api:
     def __init__(self):
         self._s = cfg.load()
         self._run = None              # Worker of the current run
+        self._live = None             # Worker of a live stream being clipped (beside the queue)
         self._run_qid = None          # its item in the queue
         self._queue = jobs.Queue()
         self._extra_roots = set()     # more folders the media server may serve (split backgrounds of clips)
@@ -286,7 +289,7 @@ class Api:
         return {"dir": proj["dir"], "source": proj["source"], "created": proj.get("created"),
                 "look": proj.get("look"), "clips": [self._clip_view(c) for c in proj.get("clips", [])],
                 "duration": proj.get("duration") or proj["source"].get("duration"), "spare": proj.get("spare", []),
-                "curve": proj.get("curve", [])}
+                "curve": proj.get("curve", []), "live": proj.get("live")}
 
     # setup
     def init(self):
@@ -585,6 +588,39 @@ class Api:
     def queue(self):
         return self._queue.view()
 
+    # a live stream (core/live.py): recorded and clipped while it is on, beside the queue
+    def live_start(self, text, opts=None):
+        text = (text or "").strip()
+        if not text:
+            return {"error": "Вставь ссылку на канал"}
+        if self._live and self._live.alive():
+            return {"error": "Уже идёт нарезка эфира: сначала останови её"}
+        o = dict(opts or {})
+        if self._live:
+            self._live.cleanup()
+        self._live = Worker("live", {"text": text, "settings": self._s, "preset": o.get("preset") or "",
+                                     "over": o.get("over") or {}})
+        log(f"live started: {text}")
+        return {"ok": True}
+
+    def live_state(self):
+        if not self._live:
+            return None
+        st = self._live.state() or {"running": True, "live": True, "label": "Запускаю…", "detail": "загружаю",
+                                    "recorded": 0, "clips": 0, "error": ""}
+        st["elapsed"] = time.time() - self._live.started
+        st["stopping"] = self._live.finish_file.exists() or self._live.cancelled
+        return st
+
+    def live_stop(self, now=False):
+        """Stop recording; the moments found so far are still made into clips (`now`: drop them too)."""
+        if self._live and self._live.alive():
+            if now:
+                self._live.cancel()
+            else:
+                self._live.finish_file.touch()
+        return True
+
     def queue_remove(self, qid):
         self._queue.remove(qid)
         return self._queue.view()
@@ -769,6 +805,11 @@ class Api:
             return {"error": "Момент слишком короткий"}
         if end - start > 180:
             return {"error": "Слишком длинный момент: не больше 3 минут"}
+        st = self._live.state() if self._live and self._live.alive() else None
+        if st and st.get("project") and Path(st["project"]) == Path(folder):
+            from core import live
+            live.ask_clip(folder, start, end)   # the live job owns this project while the stream is on
+            return {"ok": True, "live": True}
         return self.rerender(folder, f"add{int(start)}", {"_add": [start, end]})
 
     def edit_state(self, folder, clip_id):
@@ -893,6 +934,8 @@ class Api:
     def _shutdown(self):
         if self._run:
             self._run.kill()
+        if self._live:
+            self._live.kill()
 
 
 def window_size(webview):

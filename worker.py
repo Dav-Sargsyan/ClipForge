@@ -2,6 +2,7 @@
 
     pythonw worker.py run <task.json>        a whole run (pipeline.Job)
     pythonw worker.py rerender <task.json>   re-render one edited clip
+    pythonw worker.py live <task.json>       record a live stream and clip it while it is on (core/live.py)
 
 <task.json> holds the arguments plus "state" (a JSON file this process keeps rewriting with its progress)
 and "cancel" (a file: when it appears, the work stops)."""
@@ -32,6 +33,17 @@ def run(task):
     rng = tuple(task["range"]) if task.get("range") else None
     job = Job(task["text"], task["settings"], task.get("chat") or None, task.get("clips"), rng,
               task.get("preset") or None, task.get("checkpoint") or None, task.get("over") or None)
+    drive(job, task)
+
+
+def live(task):
+    from core.live import LiveJob
+    job = LiveJob(task["text"], task["settings"], task.get("preset") or None, task.get("over") or None,
+                  task.get("finish"))
+    drive(job, task)
+
+
+def drive(job, task):
     t = threading.Thread(target=job.run, daemon=True)
     t.start()
     cancel = Path(task["cancel"])
@@ -75,7 +87,7 @@ def main():
     paths.add_tools_to_path(s)
     log(f"worker {mode} started (pid {os.getpid()})")
     try:
-        {"run": run, "rerender": rerender}[mode](task)
+        {"run": run, "rerender": rerender, "live": live}[mode](task)
     except Exception as e:
         log_exc(f"worker {mode} crashed")
         write_state(task["state"], {"running": False, "done": True, "error": str(e) or type(e).__name__,

@@ -392,7 +392,14 @@ def add_moment(proj, start, end, s, progress=None):
     n = max([c["n"] for c in proj["clips"]] + [0]) + 1
     seg = projects.side_dir(pdir) / f"clip{n:02d}.mp4"
     a, b = max(0.0, start - MARGIN), min(duration, end + MARGIN)
-    sources.download_section(src, a, b, seg, s, lambda p, sp=None: report(0.4 * p))
+    if src.get("live"):   # a stream recorded live: the piece is glued from the kept recording
+        from . import live
+        pieces = live.load_pieces(proj.get("work", ""))
+        if proj.get("live") == "done" or not pieces:
+            raise RuntimeError("Запись этого эфира уже удалена: остались только готовые клипы")
+        live.cut(pieces, a, b, seg, s)
+    else:
+        sources.download_section(src, a, b, seg, s, lambda p, sp=None: report(0.4 * p))
     seg_audio = audio.extract(seg, settings=s)
     real = a
     pcm_path = Path(proj.get("work", "")) / "audio.pcm"

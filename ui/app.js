@@ -182,6 +182,10 @@ window.addEventListener("pywebviewready", async () => {
   })();
   $("appVer").textContent = INIT.version;
   pollUpdate(); setTimeout(pollUpdate, 7000);   // the window checks GitHub 4 s after start
+  $("optRate").value = S.live_rate || 6;
+  $("optEvery").value = String([3, 5, 10, 20].reduce((a, b) => Math.abs(b - (S.live_every || 5)) < Math.abs(a - (S.live_every || 5)) ? b : a));
+  const ls = await api("live_state");
+  if (ls) { showLive(ls); if (ls.running) { setMode("live"); pollLive(); } }
   const st = await api("state");
   if (st && st.running) startPolling(); else renderQueue(await api("queue"));
 });
@@ -221,6 +225,7 @@ $("pickChat").onclick = async () => {
 $("clearChat").onclick = () => { chatFile = ""; $("chatName").textContent = "Добавить файл чата"; $("pickChat").classList.remove("has"); $("clearChat").classList.add("hidden"); };
 
 $("go").onclick = async () => {
+  if (MODE === "live") return goLive();
   const text = $("src").value.trim();
   if (!text) { $("src").focus(); toast("Вставь ссылку на запись или выбери файл", "ti-info-circle"); return; }
   const from = parseTime($("optFrom").value), to = parseTime($("optTo").value);
@@ -284,7 +289,7 @@ function renderQueue(q) {
   $("qNote").classList.toggle("hidden", !(q.paused && waiting.length && !running));
   $("qNote").textContent = interrupted ? "Программа закрылась во время нарезки. Она продолжится с того места, где остановилась."
                                        : "Очередь на паузе.";
-  $("go").innerHTML = running ? '<i class="ti ti-playlist-add"></i>В очередь' : '<i class="ti ti-scissors"></i>Нарезать';
+  QRUN = running; goLabel();
   const presetName = (id) => (PR.list.find((p) => p.id === id) || {}).name;
   const sub = (i) => ({
     waiting: "ждёт", interrupted: "прервана, продолжит с места остановки", running: "идёт сейчас",
@@ -644,9 +649,12 @@ function drawPresets() {
   });
 }
 function fillPresetSelect() {
-  const sel = $("optPreset"), cur = sel.value;
-  sel.innerHTML = `<option value="">Текущие настройки</option>` + PR.list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-  sel.value = PR.list.some((p) => p.id === cur) ? cur : "";
+  for (const id of ["optPreset", "optPresetLive"]) {
+    const sel = $(id), cur = sel.value;
+    sel.innerHTML = `<option value="">${id === "optPreset" ? "Текущие настройки" : "Пресет канала или настройки"}</option>` +
+      PR.list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    sel.value = PR.list.some((p) => p.id === cur) ? cur : "";
+  }
 }
 $("optPreset").addEventListener("change", () => {
   const p = PR.list.find((x) => x.id === $("optPreset").value);
@@ -1671,12 +1679,14 @@ function drawMoments(p, folder) {
   const has = p.curve && p.curve.length;
   $("smap").parentElement.classList.toggle("hidden", !has);
   if (has) paintMap();
-  const sp = p.spare || [];
+  const gone = p.live === "done";   // a stream clipped live: its recording is removed when it ends
+  document.querySelector(".own-moment").classList.toggle("hidden", gone);
+  const sp = gone ? [] : (p.spare || []);
   $("spareList").innerHTML = sp.length ? sp.map((m, i) => `<div class="sp-row">
       <div class="t">${fmt(m.start)}<small>${Math.round(m.end - m.start)} сек</small></div>
       <div class="x"><b>${esc(m.title || "Момент")}</b><span>${esc(m.text || (m.reasons || []).join(", "))}</span></div>
       <button class="btn quiet sm" data-sp="${i}"><i class="ti ti-plus"></i>Сделать клип</button></div>`).join("")
-    : `<p class="sec-note">${has ? "Запасных моментов нет: всё яркое уже в клипах." : "Нарезка из старой версии: запасных моментов нет, но свой момент добавить можно."}</p>`;
+    : `<p class="sec-note">${gone ? "Запись эфира удалена после его окончания: остались готовые клипы." : has ? "Запасных моментов нет: всё яркое уже в клипах." : "Нарезка из старой версии: запасных моментов нет, но свой момент добавить можно."}</p>`;
   $("spareList").querySelectorAll("[data-sp]").forEach((b) => b.onclick = () => {
     const m = sp[+b.dataset.sp];
     addMoment(m.start, m.end, b);
@@ -1724,6 +1734,7 @@ $("ownAdd").onclick = () => {
 async function addMoment(a, b, btn) {
   const folder = MOM.folder, r = await api("add_clip", folder, a, b);
   if (r && r.error) { toast(r.error, "ti-alert-triangle"); return; }
+  if (r.live) { toast("Клип появится в эфирной нарезке через минуту-две", "ti-broadcast", 4000); return; }
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i>Делаю…'; }
   toast("Делаю клип с " + fmt(a) + ": скачаю кусок, распознаю речь, смонтирую", "ti-scissors", 4000);
   const key = "add" + Math.floor(a);
@@ -1738,3 +1749,79 @@ async function addMoment(a, b, btn) {
     return;
   }
 }
+
+
+// ---------- a live stream: recorded and clipped while it is on (core/live.py) ----------
+let MODE = "vod", QRUN = false, LIVE = { timer: null, st: null, clips: -1 };
+function goLabel() {
+  $("go").innerHTML = MODE === "live" ? '<i class="ti ti-broadcast"></i>Нарезать эфир'
+    : QRUN ? '<i class="ti ti-playlist-add"></i>В очередь' : '<i class="ti ti-scissors"></i>Нарезать';
+}
+function setMode(m) {
+  MODE = m;
+  document.querySelectorAll("#modeTabs button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+  const live = m === "live";
+  $("vodParams").classList.toggle("hidden", live);
+  $("liveParams").classList.toggle("hidden", !live);
+  $("pickVideo").classList.toggle("hidden", live);
+  $("srcHead").textContent = live ? "Чей эфир нарезаем?" : "Что нарезаем?";
+  $("srcNote").textContent = live ? "Ссылка на канал, который сейчас в эфире. Если эфир ещё не начался, подожду. Клипы появятся во время стрима."
+                                  : "Ссылка на запись стрима или видео. Можно просто перетащить файл в окно.";
+  $("src").placeholder = live ? "twitch.tv/имя, kick.com/имя, youtube.com/@канал/live" : "twitch.tv/videos/…, kick.com/…, youtube.com/watch?v=…";
+  goLabel();
+}
+document.querySelectorAll("#modeTabs button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+async function goLive() {
+  const text = $("src").value.trim();
+  if (!text) { $("src").focus(); toast("Вставь ссылку на канал", "ti-info-circle"); return; }
+  const over = runOver();
+  if (over.error) { toast(over.error, "ti-alert-triangle"); return; }
+  over.live_rate = Math.max(1, Math.min(30, parseInt($("optRate").value) || 6));
+  over.live_every = parseInt($("optEvery").value) || 5;
+  const r = await api("live_start", text, { preset: $("optPresetLive").value, over });
+  if (r && r.error) { toast(r.error, "ti-alert-triangle"); return; }
+  $("src").value = ""; onSrc();
+  LIVE.clips = -1;
+  showLive({ running: true, label: "Ищу эфир", recorded: 0, clips: 0 });
+  pollLive();
+}
+function pollLive() {
+  clearInterval(LIVE.timer);
+  LIVE.timer = setInterval(async () => {
+    const st = await api("live_state");
+    if (!st) return;
+    showLive(st);
+    if (!st.running) clearInterval(LIVE.timer);
+  }, 1500);
+}
+function showLive(st) {
+  LIVE.st = st;
+  $("livePanel").classList.remove("hidden");
+  const on = !!st.running;
+  $("lpDot").classList.toggle("on", on && st.phase !== "wait" && st.phase !== "start");
+  $("lpTitle").textContent = st.title ? st.title : "Эфир";
+  let label = st.label || "";
+  if (st.stopping && on) label = "Останавливаю: доделываю найденные клипы";
+  if (!on) label = st.error && st.error !== "Остановлено" ? "Ошибка: " + st.error : (st.error === "Остановлено" ? "Остановлено" : "Эфир закончен") +
+               " · " + plural(st.clips || 0, "клип", "клипа", "клипов");
+  $("lpLabel").textContent = label;
+  $("lpRec").textContent = fmt(st.recorded || 0);
+  $("lpClips").textContent = st.clips || 0;
+  $("lpNext").textContent = on && st.next != null && st.phase === "rec" ? fmt(st.next) : on && st.phase === "look" ? "ищу" : "—";
+  $("lpChat").textContent = st.chat ? "читаю" : st.kind === "twitch" && on ? "подключаюсь" : "нет";
+  $("lpDetail").textContent = (st.detail || "") + (st.last ? (st.detail ? " · " : "") + "последний клип: «" + st.last + "»" : "");
+  $("lpStop").classList.toggle("hidden", !on || !!st.stopping);
+  $("lpOpen").classList.toggle("hidden", !st.project);
+  // the project page follows the new clips
+  if (st.project && LIVE.clips !== (st.clips || 0)) {
+    LIVE.clips = st.clips || 0;
+    if (curProject === st.project && $("page-library").classList.contains("on")) openProject(st.project);
+    refreshCount();
+  }
+}
+$("lpOpen").onclick = () => { if (LIVE.st && LIVE.st.project) { showPage("library"); openProject(LIVE.st.project); } };
+$("lpStop").onclick = async () => {
+  if (!(await ask("Остановить нарезку эфира?", "Запись прекратится. Моменты, которые уже найдены, домонтируются, на это уйдёт минута-две.", "Остановить"))) return;
+  await api("live_stop", false);
+  toast("Останавливаю запись", "ti-player-stop");
+};
