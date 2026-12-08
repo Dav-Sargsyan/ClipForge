@@ -40,7 +40,8 @@ DEFAULTS = {
     "ret_scene": "random",       # retention layout: the satisfying animation (core/retention), "random" = per clip
     "ret_random_params": True,   # each clip its own random parameters of the scene (a different look every time)
     "ret_params": {},            # {scene id: {param: value}} when not random
-    "ret_volume": 0.25,          # its clicks under the stream's sound (0 = silent)
+    "overlays": [],              # pictures and text over every new clip (core/overlays.py)
+    "ret_volume": 0.0,           # its clicks under the stream's sound (0 = off)
     "subtitles": True,
     # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
     "sub_style": "pop",
@@ -89,8 +90,35 @@ DEFAULTS = {
     "ffmpeg_dir": "",
     "models_dir": "",
     "preset": "",                # the preset the look was last taken from (core/presets.py)
+    "rev": 2,                    # settings format (see load)
+    "focus": "balanced",         # what to look for (FOCUS); "custom" = the sliders as set
     "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
 }
+
+
+REV = 2   # settings format: raised when old values must change on load
+
+# «what to look for»: the weights of the signals in one choice instead of eight sliders
+FOCUS = {
+    "balanced": {"name": "Всё яркое", "w_laugh": 1.6, "w_scream": 1.3, "w_words": 1.0, "w_loud": 1.0, "w_gun": 0.8,
+                 "w_hype": 0.6, "w_chat": 1.5, "w_music": -0.8, "w_semantic": 0.8},
+    "funny": {"name": "Смешное", "w_laugh": 2.6, "w_scream": 0.8, "w_words": 1.2, "w_loud": 0.6, "w_gun": 0.2,
+              "w_hype": 0.8, "w_chat": 2.0, "w_music": -1.5, "w_semantic": 0.9},
+    "emotion": {"name": "Эмоции и крики", "w_laugh": 1.2, "w_scream": 2.6, "w_words": 2.0, "w_loud": 1.6, "w_gun": 0.5,
+                "w_hype": 1.0, "w_chat": 1.4, "w_music": -1.5, "w_semantic": 0.8},
+    "action": {"name": "Экшен", "w_laugh": 0.6, "w_scream": 1.5, "w_words": 0.7, "w_loud": 1.8, "w_gun": 2.6,
+               "w_hype": 1.2, "w_chat": 1.2, "w_music": -1.0, "w_semantic": 0.4},
+    "talk": {"name": "Разговоры и истории", "w_laugh": 1.0, "w_scream": 0.4, "w_words": 2.2, "w_loud": 0.3,
+             "w_gun": 0.0, "w_hype": 0.3, "w_chat": 1.0, "w_music": -2.0, "w_semantic": 1.8},
+}
+
+
+def with_focus(s, focus):
+    """The settings with the weights of a «what to look for» choice."""
+    f = FOCUS.get(focus)
+    if not f:
+        return s
+    return dict(s, focus=focus, **{k: v for k, v in f.items() if k != "name"})
 
 
 def load():
@@ -104,6 +132,9 @@ def load():
         from .subtitles import PRESETS
         p = PRESETS.get(stored.get("sub_style")) or PRESETS["pop"]
         s.update({"sub_" + k: v for k, v in p.items() if k != "name"})
+    if stored and stored.get("rev", 1) < 2:
+        stored.pop("ret_volume", None)   # 1.2.0 had the animation's clicks on by default
+    stored["rev"] = REV
     s.update(stored)
     return s
 

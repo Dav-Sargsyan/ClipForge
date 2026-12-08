@@ -1,5 +1,7 @@
-"""Нарезки on disk: <output>/<date title>/project.json. Light module (no AI libraries): the window uses it."""
+"""Нарезки on disk: <output>/<date title>/ holds only the clips; everything else (project.json, the
+downloaded pieces, subtitles, thumbnails) is in its hidden _src folder. Light module (no AI libraries)."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -21,16 +23,83 @@ def safe_name(text, n=60):
     return re.sub(r"\s+", " ", text)[:n].strip() or "video"
 
 
+SIDE = "_src"   # the service folder of a project, hidden in Explorer
+
+
+def side_dir(folder):
+    d = Path(folder) / SIDE
+    if not d.exists():
+        d.mkdir(parents=True, exist_ok=True)
+        hide(d)
+    return d
+
+
+def side_file(out_mp4, ext):
+    """A clip's subtitles (.ass) or thumbnail (.jpg): in the service folder, not next to the clip."""
+    p = Path(out_mp4)
+    return side_dir(p.parent) / (p.stem + ext)
+
+
+def hide(path):
+    if os.name == "nt":
+        try:
+            import ctypes
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
+            if attrs != -1 and attrs != 0xFFFFFFFF:
+                ctypes.windll.kernel32.SetFileAttributesW(str(path), attrs | 0x2)
+        except Exception:
+            pass
+
+
+def project_file(folder):
+    """_src/project.json; older runs kept it next to the clips."""
+    new = Path(folder) / SIDE / "project.json"
+    old = Path(folder) / "project.json"
+    return old if old.exists() and not new.exists() else new
+
+
+def tidy(proj):
+    """A run from before 1.3: its project.json, subtitles and thumbnails move into the hidden _src."""
+    folder = Path(proj["dir"])
+    hide(side_dir(folder))
+    for c in proj.get("clips", []):
+        if not c.get("file"):
+            continue
+        f = Path(c["file"])
+        f.with_suffix(".ass").unlink(missing_ok=True)   # written again on every render
+        jpg = f.with_suffix(".jpg")
+        if jpg.exists():
+            try:
+                jpg.replace(side_file(f, ".jpg"))
+                c["thumb"] = str(side_file(f, ".jpg"))
+            except OSError:
+                pass
+    save_project(proj)
+    (folder / "project.json").unlink(missing_ok=True)
+
+
+def is_project(folder):
+    return project_file(folder).exists()
+
+
 def save_project(proj):
-    p = Path(proj["dir"]) / "project.json"
+    p = Path(proj["dir"]) / SIDE / "project.json"
+    if not p.parent.exists():
+        side_dir(proj["dir"])
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(proj, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(p)
 
 
 def load_project(folder):
-    proj = json.loads((Path(folder) / "project.json").read_text(encoding="utf-8"))
+    f = project_file(folder)
+    proj = json.loads(f.read_text(encoding="utf-8"))
     proj["dir"] = str(Path(folder))
+    if f.parent == Path(folder):
+        try:
+            tidy(proj)
+        except OSError:
+            pass
     return proj
 
 
@@ -39,7 +108,7 @@ def list_projects(s):
     out = []
     if root.exists():
         for d in root.iterdir():
-            f = d / "project.json"
+            f = project_file(d)
             if f.exists():
                 try:
                     p = json.loads(f.read_text(encoding="utf-8"))
@@ -59,6 +128,7 @@ def delete_clip(proj, clip_id):
         if c.get(k):
             Path(c[k]).unlink(missing_ok=True)
     if c.get("file"):
-        Path(c["file"]).with_suffix(".ass").unlink(missing_ok=True)
+        side_file(c["file"], ".ass").unlink(missing_ok=True)
+        Path(c["file"]).with_suffix(".ass").unlink(missing_ok=True)   # older runs
     proj["clips"].remove(c)
     save_project(proj)

@@ -284,7 +284,9 @@ class Api:
 
     def _project_view(self, proj):
         return {"dir": proj["dir"], "source": proj["source"], "created": proj.get("created"),
-                "look": proj.get("look"), "clips": [self._clip_view(c) for c in proj.get("clips", [])]}
+                "look": proj.get("look"), "clips": [self._clip_view(c) for c in proj.get("clips", [])],
+                "duration": proj.get("duration") or proj["source"].get("duration"), "spare": proj.get("spare", []),
+                "curve": proj.get("curve", [])}
 
     # setup
     def init(self):
@@ -293,7 +295,8 @@ class Api:
         return {"settings": self._pub(), "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
                 "presets": subtitles.PRESETS, "effects": subtitles.EFFECTS, "anims": subtitles.ANIMS,
                 "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION,
-                "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()}}
+                "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()},
+                "focus": cfg.FOCUS}
 
     def sample_still(self):
         """A frame of the latest clip in its layout (no subtitles), for the subtitle preview in the settings."""
@@ -471,6 +474,32 @@ class Api:
         return self._dialog(webview.FileDialog.OPEN, ("Видео (*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v)",
                                                       "Все файлы (*.*)"))
 
+    # text and pictures over the clip (core/overlays.py)
+    def pick_overlay_file(self):
+        import webview
+        p = self._dialog(webview.FileDialog.OPEN, ("Картинки и видео (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.mp4;*.webm;*.mov)",
+                                                   "Все файлы (*.*)"))
+        return {"path": p, "url": self.overlay_url(p)} if p else None
+
+    def overlay_url(self, path):
+        if not path or not Path(path).is_file():
+            return ""
+        self._extra_roots.add(str(Path(path).parent))
+        return media_url(path)
+
+    def overlays_all(self, folder, clip_id, ovs):
+        """The same text and pictures on every other clip of the run (they are re-rendered one by one)."""
+        proj = projects.load_project(folder)
+        for o in proj["clips"]:
+            if o["id"] != clip_id and o.get("file"):
+                self.rerender(folder, o["id"], {"overlays": ovs})
+        return True
+
+    def overlays_default(self, ovs):
+        self._s["overlays"] = ovs or []
+        cfg.save(self._s)
+        return True
+
     def split_url(self, path=None):
         """A playable link to the split background (a folder → its first video), for the preview."""
         o = dict(self._s, split_video=path if path is not None else self._s.get("split_video", ""))
@@ -506,6 +535,7 @@ class Api:
             rng = [float(o.get("from") or 0), float(o["to"])] if o.get("to") else None
             self._run = Worker("run", {"text": item["text"], "settings": self._s, "chat": o.get("chat") or "",
                                        "clips": o.get("clips"), "range": rng, "preset": o.get("preset") or "",
+                                       "over": o.get("over") or {},
                                        "checkpoint": str(self._queue.checkpoint(item["id"]))})
             self._run_qid = item["id"]
             self._run_clips = (None, 0, [])
@@ -526,7 +556,7 @@ class Api:
                         state = "done" if not err else ("stopped" if err == "Остановлено" else "error")
                         clips = 0
                         if st.get("project"):
-                            proj = read_json(Path(st["project"]) / "project.json") or {}
+                            proj = read_json(projects.project_file(st["project"])) or {}
                             clips = sum(1 for c in proj.get("clips", []) if c.get("file"))
                         self._queue.update(qid, state=state, error=err if state == "error" else "",
                                            title=st.get("title") or item.get("title", ""),
@@ -593,7 +623,7 @@ class Api:
         st["elapsed"] = time.time() - self._run.started
         pdir = st.get("project")
         if pdir:
-            pj = Path(pdir) / "project.json"
+            pj = projects.project_file(pdir)
             try:
                 mtime = pj.stat().st_mtime
             except OSError:
@@ -624,7 +654,7 @@ class Api:
     def delete_project(self, folder):
         root = Path(cfg.output_dir(self._s)).resolve()
         p = Path(folder).resolve()
-        if root in p.parents and (p / "project.json").exists():
+        if root in p.parents and projects.is_project(p):
             shutil.rmtree(p, ignore_errors=True)
         return self.projects()
 
@@ -724,12 +754,22 @@ class Api:
                         break
                     time.sleep(0.3)
                 w.cleanup()
-                if not st["error"]:
+                if not st["error"] and "_add" not in changes:
                     st["clip"] = self.get_clip(folder, clip_id)
             except Exception as e:
                 log_exc("rerender")
                 st["error"] = str(e) or type(e).__name__
             st["running"] = False
+
+    def add_clip(self, folder, start, end):
+        """A new clip from [start, end] seconds of the source (a spare moment, or any piece): made in the
+        background like a re-render; the project page refreshes when it is done."""
+        start, end = float(start), float(end)
+        if end - start < 3:
+            return {"error": "Момент слишком короткий"}
+        if end - start > 180:
+            return {"error": "Слишком длинный момент: не больше 3 минут"}
+        return self.rerender(folder, f"add{int(start)}", {"_add": [start, end]})
 
     def edit_state(self, folder, clip_id):
         return self._edits.get(f"{folder}|{clip_id}")

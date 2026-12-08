@@ -53,10 +53,16 @@ class Debris:
             c = dim(color, 0.35 + 0.65 * a)
             if kind == 0:
                 cv.circle(px, py, size * (0.35 + 0.65 * a), c)
-            else:
+            elif kind == 1 or kind == 3:   # 3: a thin thread
                 an = ang + spin * tau
                 dx, dy = math.cos(an) * size * 0.5, math.sin(an) * size * 0.5
-                cv.line(px - dx, py - dy, px + dx, py + dy, c, max(1.5, size * 0.22))
+                cv.line(px - dx, py - dy, px + dx, py + dy, c, max(1.5, size * 0.22) if kind == 1 else 1.5)
+            else:   # a glass shard: an uneven triangle that catches the light as it turns
+                an = ang + spin * tau
+                cv.poly([(px + math.cos(an) * size * 0.6, py + math.sin(an) * size * 0.6),
+                         (px + math.cos(an + 2.3) * size * 0.35, py + math.sin(an + 2.3) * size * 0.35),
+                         (px + math.cos(an + 3.9) * size * 0.45, py + math.sin(an + 3.9) * size * 0.45)],
+                        mix(c, WHITE, 0.35 * (0.5 + 0.5 * math.sin(an * 2.0)) * a))
 
 
 class Scene:
@@ -124,6 +130,25 @@ class Scene:
             a = a0 + (a1 - a0) * r.random()
             self.fx.add(self.t, x + math.cos(a) * R, y + math.sin(a) * R, math.cos(a) * speed * 1.4 * r.random(),
                         math.sin(a) * speed * 1.4 * r.random(), 0.5 + 0.5 * r.random(), th * 0.6, WHITE, 0)
+
+    def shatter_glass(self, x, y, R, a0, a1, color, th, speed, w=0.0):
+        """Break an arc like glass: triangular shards that tumble and fall, and a spray of glints."""
+        r = self.rng
+        n = int(clamp((a1 - a0) * R / (16 * self.s), 6, 90))
+        for i in range(n):
+            a = a0 + (a1 - a0) * (i + r.random()) / n
+            rr = R + (r.random() - 0.5) * th
+            px, py = x + math.cos(a) * rr, y + math.sin(a) * rr
+            v = speed * (0.3 + 0.7 * r.random())
+            vx = math.cos(a) * v - math.sin(a) * R * w
+            vy = math.sin(a) * v + math.cos(a) * R * w - speed * 0.3 * r.random()
+            self.fx.add(self.t, px, py, vx, vy, 1.0 + 0.9 * r.random(), max(th * 1.4, 10 * self.s) * (0.6 + 0.8 * r.random()),
+                        color, 2, r.random() * TAU, (r.random() - 0.5) * 14)
+        for _ in range(n // 2):
+            a = a0 + (a1 - a0) * r.random()
+            v = speed * 1.5 * r.random()
+            self.fx.add(self.t, x + math.cos(a) * R, y + math.sin(a) * R, math.cos(a) * v, math.sin(a) * v,
+                        0.4 + 0.5 * r.random(), max(1.5, th * 0.35), WHITE, 0)
 
     # ---- the loop
     def update(self, dt):

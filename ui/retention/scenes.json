@@ -2973,6 +2973,1127 @@
      "rand": false
     }
    ]
+  },
+  {
+   "id": "glass",
+   "fill": "rings",
+   "name": "Стеклянные кольца",
+   "accent": "#7DF9FF",
+   "description": "Шар бьёт стеклянные кольца до трещин и вырывается — кольцо разлетается осколками, а шар с каждым кольцом растёт.",
+   "params": [
+    {
+     "key": "rings",
+     "label": "Колец",
+     "type": "range",
+     "min": 3,
+     "max": 16,
+     "step": 1,
+     "default": 7,
+     "rand": [
+      5,
+      10
+     ]
+    },
+    {
+     "key": "inner",
+     "label": "Внутренний радиус",
+     "type": "range",
+     "min": 40,
+     "max": 250,
+     "step": 5,
+     "default": 70,
+     "rand": [
+      55,
+      110
+     ]
+    },
+    {
+     "key": "spacing",
+     "label": "Шаг колец",
+     "type": "range",
+     "min": 16,
+     "max": 80,
+     "step": 1,
+     "default": 34,
+     "rand": [
+      26,
+      46
+     ]
+    },
+    {
+     "key": "widen",
+     "label": "Расширение шага",
+     "type": "range",
+     "min": 0,
+     "max": 0.6,
+     "step": 0.02,
+     "default": 0.18,
+     "rand": [
+      0.08,
+      0.3
+     ]
+    },
+    {
+     "key": "gap",
+     "label": "Щель, °",
+     "type": "range",
+     "min": 0,
+     "max": 90,
+     "step": 1,
+     "default": 30,
+     "rand": [
+      18,
+      46
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение щели, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 240,
+     "step": 5,
+     "default": 70,
+     "rand": [
+      30,
+      140
+     ]
+    },
+    {
+     "key": "hits",
+     "label": "Ударов до раскола (0 = только щель)",
+     "type": "range",
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "default": 7,
+     "rand": [
+      4,
+      12
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 200,
+     "max": 1600,
+     "step": 10,
+     "default": 640,
+     "rand": [
+      450,
+      900
+     ]
+    },
+    {
+     "key": "accel",
+     "label": "Разгон за кольцо, %",
+     "type": "range",
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      0,
+      12
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 30,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      6,
+      11
+     ]
+    },
+    {
+     "key": "grow",
+     "label": "Рост за кольцо",
+     "type": "range",
+     "min": 0,
+     "max": 16,
+     "step": 0.5,
+     "default": 5,
+     "rand": [
+      3,
+      9
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2000,
+     "step": 10,
+     "default": 300,
+     "rand": [
+      0,
+      900
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина стекла",
+     "type": "range",
+     "min": 3,
+     "max": 20,
+     "step": 1,
+     "default": 9,
+     "rand": [
+      6,
+      13
+     ]
+    },
+    {
+     "key": "gradient",
+     "label": "Цвет переходит по кольцам",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "strings",
+   "fill": "goal",
+   "name": "Нити",
+   "accent": "#FFFFFF",
+   "description": "Шар прыгает в круге и тянет за собой нить от каждого касания. Красные шипы обрезают все нити, внизу копятся шарики.",
+   "params": [
+    {
+     "key": "goal",
+     "label": "Касаний до финала",
+     "type": "range",
+     "min": 10,
+     "max": 300,
+     "step": 1,
+     "default": 70,
+     "rand": [
+      40,
+      120
+     ]
+    },
+    {
+     "key": "radius",
+     "label": "Радиус круга",
+     "type": "range",
+     "min": 200,
+     "max": 470,
+     "step": 5,
+     "default": 430,
+     "rand": [
+      360,
+      460
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 200,
+     "max": 1600,
+     "step": 10,
+     "default": 700,
+     "rand": [
+      500,
+      1000
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2500,
+     "step": 10,
+     "default": 1300,
+     "rand": [
+      700,
+      1800
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 6,
+     "max": 40,
+     "step": 1,
+     "default": 20,
+     "rand": [
+      14,
+      26
+     ]
+    },
+    {
+     "key": "spikes",
+     "label": "Шипов",
+     "type": "range",
+     "min": 0,
+     "max": 8,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      5
+     ]
+    },
+    {
+     "key": "spike_spin",
+     "label": "Вращение шипов, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 120,
+     "step": 5,
+     "default": 20,
+     "rand": [
+      0,
+      45
+     ]
+    },
+    {
+     "key": "pile",
+     "label": "Шарики копятся внизу",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "white",
+     "label": "Белые нити",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "multirim",
+   "fill": "goal",
+   "name": "Множители на круге",
+   "accent": "#FFE600",
+   "description": "Край круга поделён на сектора +1, x2, x3. Каждый удар о сектор добавляет шары — пока стекло не лопнет.",
+   "params": [
+    {
+     "key": "goal",
+     "label": "Цель шаров",
+     "type": "range",
+     "min": 20,
+     "max": 400,
+     "step": 5,
+     "default": 150,
+     "rand": [
+      80,
+      250
+     ]
+    },
+    {
+     "key": "sectors",
+     "label": "Секторов",
+     "type": "range",
+     "min": 4,
+     "max": 12,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      6,
+      10
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 180,
+     "step": 5,
+     "default": 35,
+     "rand": [
+      15,
+      80
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шаров",
+     "type": "range",
+     "min": 200,
+     "max": 1400,
+     "step": 10,
+     "default": 600,
+     "rand": [
+      450,
+      850
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 24,
+     "step": 1,
+     "default": 10,
+     "rand": [
+      7,
+      13
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2000,
+     "step": 10,
+     "default": 0,
+     "rand": [
+      0,
+      700
+     ]
+    },
+    {
+     "key": "maxmul",
+     "label": "Макс. множитель",
+     "type": "range",
+     "min": 2,
+     "max": 5,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      4
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "grow",
+   "fill": "bounces",
+   "name": "Растущий шар",
+   "accent": "#B4F8C8",
+   "description": "Шар растёт с каждым ударом о стенку и меняет цвет, пока не заполнит круг — и стекло лопается.",
+   "params": [
+    {
+     "key": "bounces",
+     "label": "Ударов до заполнения",
+     "type": "range",
+     "min": 10,
+     "max": 300,
+     "step": 1,
+     "default": 80,
+     "rand": [
+      40,
+      140
+     ]
+    },
+    {
+     "key": "radius",
+     "label": "Радиус круга",
+     "type": "range",
+     "min": 200,
+     "max": 470,
+     "step": 5,
+     "default": 420,
+     "rand": [
+      340,
+      460
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 200,
+     "max": 1600,
+     "step": 10,
+     "default": 750,
+     "rand": [
+      500,
+      1100
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2500,
+     "step": 10,
+     "default": 900,
+     "rand": [
+      0,
+      1600
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Начальный размер",
+     "type": "range",
+     "min": 4,
+     "max": 40,
+     "step": 1,
+     "default": 14,
+     "rand": [
+      8,
+      20
+     ]
+    },
+    {
+     "key": "marks",
+     "label": "Следы на стенке",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "glassgates",
+   "fill": "goal",
+   "name": "Стеклянные множители",
+   "accent": "#A0C4FF",
+   "description": "Шары падают сквозь стеклянные ворота x2, x3, +5: каждое прохождение множит шары и трескает стекло, пока ворота не разобьются и не встанут заново.",
+   "params": [
+    {
+     "key": "goal",
+     "label": "Цель",
+     "type": "range",
+     "min": 50,
+     "max": 3000,
+     "step": 10,
+     "default": 600,
+     "rand": [
+      250,
+      1200
+     ]
+    },
+    {
+     "key": "rows",
+     "label": "Рядов ворот",
+     "type": "range",
+     "min": 1,
+     "max": 4,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      4
+     ]
+    },
+    {
+     "key": "hp",
+     "label": "Прочность стекла",
+     "type": "range",
+     "min": 3,
+     "max": 80,
+     "step": 1,
+     "default": 18,
+     "rand": [
+      8,
+      30
+     ]
+    },
+    {
+     "key": "rate",
+     "label": "Шаров в секунду",
+     "type": "range",
+     "min": 1,
+     "max": 15,
+     "step": 0.5,
+     "default": 4,
+     "rand": [
+      2,
+      7
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 300,
+     "max": 2000,
+     "step": 10,
+     "default": 900,
+     "rand": [
+      600,
+      1300
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 14,
+     "step": 1,
+     "default": 7,
+     "rand": [
+      5,
+      9
+     ]
+    },
+    {
+     "key": "maxmul",
+     "label": "Макс. множитель",
+     "type": "range",
+     "min": 2,
+     "max": 4,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      4
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
   }
  ]
 }

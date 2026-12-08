@@ -31,7 +31,7 @@ def run(task):
     from core.pipeline import Job
     rng = tuple(task["range"]) if task.get("range") else None
     job = Job(task["text"], task["settings"], task.get("chat") or None, task.get("clips"), rng,
-              task.get("preset") or None, task.get("checkpoint") or None)
+              task.get("preset") or None, task.get("checkpoint") or None, task.get("over") or None)
     t = threading.Thread(target=job.run, daemon=True)
     t.start()
     cancel = Path(task["cancel"])
@@ -56,7 +56,11 @@ def rerender(task):
             write_state(task["state"], st)
     try:
         proj = pipeline.load_project(task["folder"])
-        pipeline.rerender(proj, task["clip_id"], task["changes"], task["settings"], progress)
+        if "_add" in task["changes"]:   # a new clip from a moment of the source
+            a, b = task["changes"]["_add"]
+            pipeline.add_moment(proj, a, b, task["settings"], progress)
+        else:
+            pipeline.rerender(proj, task["clip_id"], task["changes"], task["settings"], progress)
     except Exception as e:
         log_exc("rerender failed")
         st["error"] = str(e) or type(e).__name__

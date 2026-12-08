@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from core import compose, paths, render, subtitles  # noqa: E402
+from core import compose, paths, projects, render, subtitles  # noqa: E402
 
 NO_WINDOW = 0x08000000
 
@@ -85,6 +85,33 @@ class Compose(unittest.TestCase):
         self.assertTrue(still.exists())
         self.assertNotIn("ret_file", c2)
 
+    def test_overlays_chroma_key_and_text(self):
+        """A picture on green: the green is cut out (the frame shows through), a red square stays; text renders."""
+        from PIL import Image
+        from core import overlays
+        pic = self.tmp / "logo.png"
+        im = Image.new("RGB", (200, 200), (0, 255, 0))
+        im.paste((255, 0, 0), (60, 60, 140, 140))
+        im.save(pic)
+        self.assertEqual(overlays.auto_key(pic), "#00FF00")
+        # over the black band above the picture («full» layout), so the frame behind it is known
+        ovs = [{"type": "image", "file": str(pic), "x": 0.5, "y": 0.2, "w": 0.5, "key": "auto"},
+               {"type": "text", "text": "Подпишись\nна канал", "x": 0.5, "y": 0.85, "size": 80, "box": True,
+                "anim": "fade", "start": 0.5},
+               {"type": "image", "file": str(self.tmp / "missing.png")}]   # skipped
+        out = self.tmp / "ov.mp4"
+        c = self.clip(layout="full", overlays=ovs, words=[])
+        render.render(c, self.settings(subtitles=False), out)
+        self.assertEqual(probe(out)[:2], (1080, 1920))
+        frame = self.tmp / "ov.png"
+        ff("-ss", "1.5", "-i", out, "-frames:v", "1", frame)
+        px = Image.open(frame).convert("RGB")
+        r, g, b = px.getpixel((540, 384))           # the red square in the middle
+        self.assertTrue(r > 180 and g < 90, (r, g, b))
+        r, g, b = px.getpixel((540 - 230, 384))     # where the green was: the black band shows through
+        self.assertTrue(max(r, g, b) < 40, (r, g, b))
+        self.assertTrue(overlays.text_png(overlays.clean(ovs[1])).exists())
+
     def test_parallel_render_and_resume(self):
         """pipeline.Job renders 2 clips at a time and, run again, renders only what is missing."""
         from core import pipeline
@@ -98,7 +125,7 @@ class Compose(unittest.TestCase):
         job._render_all(proj, pdir, s)
         files = [Path(c["file"]) for c in proj["clips"]]
         self.assertTrue(all(f.exists() for f in files))
-        self.assertTrue(json.loads((pdir / "project.json").read_text(encoding="utf-8"))["clips"][2]["rendered"])
+        self.assertTrue(json.loads(projects.project_file(pdir).read_text(encoding="utf-8"))["clips"][2]["rendered"])
         kept = files[0].stat().st_mtime_ns
         files[1].unlink()
         job._render_all(proj, pdir, s)

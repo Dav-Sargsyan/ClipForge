@@ -3,7 +3,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from . import compose, paths, subtitles
+from . import compose, paths, projects, subtitles
 from .log import log
 from .sources import probe_local, run_ffmpeg
 
@@ -79,13 +79,13 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
     offset = max(0.0, clip["start"] - clip["seg_start"])
     dur = clip["end"] - clip["start"]
     sub_opts = subtitles.merge(o, clip.get("subs"))
-    ass = out_mp4.with_suffix(".ass")
+    ass = projects.side_file(out_mp4, ".ass")
     ass_name = None
     if sub_opts.get("subtitles", True) and clip.get("words"):
         ass.write_text(subtitles.build(clip["words"], clip["start"], clip["end"], sub_opts, layout,
                                        frame_h=compose.out_size(o)[1], auto_y=compose.subtitle_y(layout, o)),
                        encoding="utf-8")
-        ass_name = ass.name
+        ass_name = f"{projects.SIDE}/{ass.name}"
     else:
         ass.unlink(missing_ok=True)
     g, v = compose.build(clip, settings, W, H, offset, ass_name)
@@ -128,7 +128,7 @@ def _fps(video, settings):
 
 
 def thumb(video, at, settings):
-    out = Path(video).with_suffix(".jpg")
+    out = projects.side_file(video, ".jpg")
     subprocess.run([paths.ffmpeg(settings), "-v", "error", "-y", "-ss", f"{at:.2f}", "-i", str(video),
                     "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", str(out)],
                    capture_output=True, creationflags=0x08000000)
@@ -138,7 +138,7 @@ def thumb(video, at, settings):
 def still(clip, settings, at, out_jpg, width=540):
     """One frame of the clip in its look, without subtitles: the page draws the subtitles live on top."""
     W, H, o, layout = prepare(clip, settings, animation=False)
-    g, v = compose.build(clip, settings, W, H, at, None, still_width=width)
+    g, v = compose.build(clip, settings, W, H, at, None, still_width=width, overlays=False)   # the page draws them
     subprocess.run([paths.ffmpeg(settings), "-v", "error", "-y", *g.input_args(), "-filter_complex", g.filter(),
                     "-map", f"[{v}]", "-frames:v", "1", "-q:v", "3", str(out_jpg)],
                    capture_output=True, creationflags=0x08000000)

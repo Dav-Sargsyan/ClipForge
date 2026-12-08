@@ -31,7 +31,7 @@ SPLIT_LIKE = ("split", "retention")   # the stream on top, something below
 # what a clip may set for itself on top of the settings
 LOOK_KEYS = ("layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "cam_pos", "cam_width",
              "sep", "sep_color", "format", "split_video", "split_file", "split_offset", "split_share", "split_zoom",
-             "split_x", "ret_scene", "ret_seed", "ret_params", "ret_file", "ret_volume")
+             "split_x", "ret_scene", "ret_seed", "ret_params", "ret_file", "ret_volume", "overlays")
 # what the channel memory keeps: the look without the things that belong to one clip
 CHANNEL_KEYS = tuple(k for k in LOOK_KEYS if k not in ("split_file", "split_offset", "game_x", "ret_seed",
                                                         "ret_params", "ret_file"))
@@ -213,7 +213,7 @@ def base(g, layout, o, clip=None):
         elif ret and Path(ret).is_file():
             # the animation was made for this clip's length: its climax lands at the end
             k = g.add_input(["-i", ret])
-            vol = float(o.get("ret_volume", 0.25) or 0)
+            vol = float(o.get("ret_volume", 0) or 0)
             if vol > 0:
                 g.audio = (k, vol)
         else:   # a preview frame before the animation is made
@@ -272,7 +272,7 @@ def subtitles(g, v, ass_name):
     return out
 
 
-def build(clip, settings, src_w, src_h, offset, ass_name=None, still_width=None):
+def build(clip, settings, src_w, src_h, offset, ass_name=None, still_width=None, overlays=True):
     """The whole picture of a clip → (Graph, final label). ass_name: the subtitle file next to the output
     (ffmpeg runs in the output folder); still_width: scale the result down for a preview frame."""
     o = options(clip, settings)
@@ -280,6 +280,9 @@ def build(clip, settings, src_w, src_h, offset, ass_name=None, still_width=None)
     g = Graph(clip["seg_file"], offset, src_w, src_h)
     v, seams = base(g, layout, o, clip)
     v = separator(g, v, seams, o)
+    if overlays and o.get("overlays"):   # pictures and text (core/overlays.py), under the subtitles
+        from . import overlays as ovl
+        v = ovl.add(g, v, o["overlays"], OW, out_size(o)[1], clip["end"] - clip["start"] if clip else 0)
     if ass_name:
         v = subtitles(g, v, ass_name)
     if still_width:

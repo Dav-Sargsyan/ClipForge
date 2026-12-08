@@ -219,6 +219,17 @@ function layoutOps(layout, W, H, o) {
   return { OH, ops: [fg], bg, seams: [] };
 }
 // the picture on the canvas; split: the background <video> of the split layout (or null)
+// a blurred copy, cheap enough for every video frame: blurred at 1/8 size, then scaled up
+const BLUR = document.createElement("canvas");
+function drawBlurred(ctx, src, s, d, radius, filter) {
+  const w = Math.max(2, Math.round(d[2] / 8)), h = Math.max(2, Math.round(d[3] / 8));
+  if (BLUR.width !== w + 8 || BLUR.height !== h + 8) { BLUR.width = w + 8; BLUR.height = h + 8; }
+  const b = BLUR.getContext("2d");
+  b.filter = `blur(${Math.max(1, radius / 8).toFixed(1)}px) ${filter}`;
+  b.drawImage(src, s[0], s[1], s[2], s[3], 0, 0, w + 8, h + 8);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(BLUR, 4, 4, w, h, d[0], d[1], d[2], d[3]);
+}
 function drawLayout(canvas, src, layout, o, split) {
   const OH = frameH(o);
   const want = Math.round(canvas.width * OH / 1080);
@@ -229,9 +240,8 @@ function drawLayout(canvas, src, layout, o, split) {
   if (!W || !H) return;
   const L = layoutOps(layout, W, H, o);
   if (L.bg) {
-    ctx.save(); ctx.filter = `blur(${Math.round(36 * k)}px) brightness(0.86) saturate(1.2)`;
-    ctx.drawImage(src, L.bg[0], L.bg[1], L.bg[2], L.bg[3], -40 * k, -40 * k, canvas.width + 80 * k, canvas.height + 80 * k);
-    ctx.restore();
+    drawBlurred(ctx, src, L.bg, [-40 * k, -40 * k, canvas.width + 80 * k, canvas.height + 80 * k], 36 * k,
+                "brightness(0.86) saturate(1.2)");
   }
   for (const op of L.ops) {
     const [dx, dy, dw, dh] = op.d.map((v) => v * k);
@@ -247,8 +257,7 @@ function drawLayout(canvas, src, layout, o, split) {
     const [sx, sy, sw, sh] = op.s;
     if (op.blur) {
       ctx.save(); ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
-      ctx.filter = `blur(${Math.round(34 * k)}px) brightness(0.86)`;
-      ctx.drawImage(src, sx, sy, sw, sh, dx - 20 * k, dy - 20 * k, dw + 40 * k, dh + 40 * k);
+      drawBlurred(ctx, src, [sx, sy, sw, sh], [dx - 20 * k, dy - 20 * k, dw + 40 * k, dh + 40 * k], 34 * k, "brightness(0.86)");
       ctx.restore();
     } else ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
   }

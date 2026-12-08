@@ -295,9 +295,15 @@
         const px = x + vx * tau, py = y + vy * tau + 0.5 * g * tau * tau - cam;
         const c = dim(color, 0.35 + 0.65 * a);
         if (kind === 0) cv.circle(px, py, size * (0.35 + 0.65 * a), c);
-        else {
+        else if (kind === 2) {   // a glass shard
+          const an = ang + spin * tau;
+          cv.poly([[px + Math.cos(an) * size * 0.6, py + Math.sin(an) * size * 0.6],
+            [px + Math.cos(an + 2.3) * size * 0.35, py + Math.sin(an + 2.3) * size * 0.35],
+            [px + Math.cos(an + 3.9) * size * 0.45, py + Math.sin(an + 3.9) * size * 0.45]],
+          mix(c, WHITE, 0.35 * (0.5 + 0.5 * Math.sin(an * 2)) * a));
+        } else {   // 1: a piece, 3: a thin thread
           const an = ang + spin * tau, dx = Math.cos(an) * size * 0.5, dy = Math.sin(an) * size * 0.5;
-          cv.line(px - dx, py - dy, px + dx, py + dy, c, Math.max(1.5, size * 0.22));
+          cv.line(px - dx, py - dy, px + dx, py + dy, c, kind === 1 ? Math.max(1.5, size * 0.22) : 1.5);
         }
       }
     }
@@ -348,6 +354,24 @@
         const sx = Math.cos(a) * speed * 1.4 * r.random();
         const sy = Math.sin(a) * speed * 1.4 * r.random();
         this.fx.add(this.t, x + Math.cos(a) * R, y + Math.sin(a) * R, sx, sy, 0.5 + 0.5 * r.random(), th * 0.6, WHITE, 0);
+      }
+    }
+    shatterGlass(x, y, R, a0, a1, color, th, speed, w = 0) {
+      const r = this.rng, n = Math.trunc(clamp((a1 - a0) * R / (16 * this.s), 6, 90));
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (a1 - a0) * (i + r.random()) / n;
+        const rr = R + (r.random() - 0.5) * th;
+        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        const v = speed * (0.3 + 0.7 * r.random());
+        const vx = Math.cos(a) * v - Math.sin(a) * R * w;
+        const vy = Math.sin(a) * v + Math.cos(a) * R * w - speed * 0.3 * r.random();
+        this.fx.add(this.t, px, py, vx, vy, 1.0 + 0.9 * r.random(), Math.max(th * 1.4, 10 * this.s) * (0.6 + 0.8 * r.random()),
+          color, 2, r.random() * TAU, (r.random() - 0.5) * 14);
+      }
+      for (let i = 0; i < Math.trunc(n / 2); i++) {
+        const a = a0 + (a1 - a0) * r.random(), v = speed * 1.5 * r.random();
+        this.fx.add(this.t, x + Math.cos(a) * R, y + Math.sin(a) * R, Math.cos(a) * v, Math.sin(a) * v,
+          0.4 + 0.5 * r.random(), Math.max(1.5, th * 0.35), WHITE, 0);
       }
     }
     update(dt) {
@@ -1736,9 +1760,512 @@
     }
   }
 
+  // ------------------------------------------------------------------ scenes: glass, strings, multipliers (core/retention/glass.py)
+  const RED = [255, 48, 64];
+  function wideningRings(n, inner, spacing, widen, limit) {
+    let R = [], r = inner;
+    for (let i = 0; i < n; i++) { R.push(r); r += spacing * (1 + widen * i); }
+    if (R[R.length - 1] > limit) { const k = limit / R[R.length - 1]; R = R.map((x) => x * k); }
+    return R;
+  }
+  function crackPts(rng, s, th) {
+    const pts = [];
+    for (const side of [-1, 1]) {
+      let a = 0, rr = 0;
+      const branch = [[0, 0]];
+      const m = 2 + Math.trunc(rng.random() * 3);
+      for (let i = 0; i < m; i++) {
+        a += side * (0.03 + 0.07 * rng.random());
+        rr = clamp(rr + (rng.random() - 0.5) * th * 0.9, -th * 0.6, th * 0.6);
+        branch.push([a, rr]);
+      }
+      pts.push(branch);
+    }
+    return pts;
+  }
+  const opText = (op, k) => (op === '+' ? '+' : 'x') + k;
+
+  class Glass extends Scene {
+    setup() {
+      const p = this.p, s = this.s, r = this.rng;
+      this.n = Math.trunc(p.rings);
+      this.R = wideningRings(this.n, p.inner * s, p.spacing * s, p.widen, Math.min(this.W, this.H) / 2 - 24 * s);
+      this.th = Math.max(2, p.thick * s);
+      this.k = 0;
+      this.phase = r.random() * TAU;
+      this.spin = p.spin * Math.PI / 180 * r.sign();
+      this.g = p.gravity * s; this.v0 = p.speed * s; this.v = this.v0;
+      this.dmg = new Array(this.n).fill(0);
+      this.cracks = Array.from({ length: this.n }, () => []);
+      const a = r.random() * TAU, r0 = Math.min(p.ball * s, this.cap(0));
+      this.ball = [this.cx, this.cy, Math.cos(a) * this.v0, Math.sin(a) * this.v0, r0];
+      this.target = r0;
+    }
+    cap(k) {
+      const room = k + 1 < this.n ? (this.R[k + 1] - this.R[k] - this.th) * 0.45 : this.R[k] * 0.35;
+      return Math.max(3 * this.s, Math.min(room, this.R[Math.min(k, this.n - 1)] * 0.6));
+    }
+    ringColor(i) { return this.p.gradient && this.n > 1 ? mix(this.col(0), this.col(1), i / (this.n - 1)) : this.col(i); }
+    ringAngle() { return this.phase + this.spin * this.t; }
+    gap() {
+      if (this.p.gap <= 0) return 0;
+      const e = this.ease >= 0.5 ? this.ease : 0.5 - (0.5 - this.ease) * 3;
+      return clamp(this.p.gap * Math.PI / 180 * clamp(e, 0.05, 1.6), 0.04, 4.0);
+    }
+    need() { const h = this.p.hits; return h > 0 ? Math.max(1, Math.round(h / clamp(this.ease, 0.35, 3))) : 1e9; }
+    progress() {
+      if (this.k >= this.n) return 1;
+      const part = this.p.hits > 0 ? Math.min(0.9, this.dmg[this.k] / this.need()) : 0;
+      return (this.k + part) / this.n;
+    }
+    step(dt) {
+      const b = this.ball;
+      b[4] += (this.target - b[4]) * Math.min(1, dt * 6);
+      const before = hypot(b[0] - this.cx, b[1] - this.cy);
+      b[3] += this.g * dt; b[0] += b[2] * dt; b[1] += b[3] * dt;
+      if (this.k < this.n) this.collide(before);
+    }
+    collide(before) {
+      const b = this.ball, R = this.R[this.k], th = this.th, r = b[4];
+      const dx = b[0] - this.cx, dy = b[1] - this.cy, d = hypot(dx, dy) || 1e-9;
+      if (d + r < R - th / 2) return;
+      if (d - r > R + th / 2) { this.breakRing(); return; }
+      const gap = this.gap(), rel = wrap(Math.atan2(dy, dx) - this.ringAngle());
+      if (gap > 0 && Math.abs(rel) < gap / 2 - Math.asin(Math.min(1, r / R))) return;
+      const nx = dx / d, ny = dy / d, vn = b[2] * nx + b[3] * ny;
+      if (before < R) {
+        b[0] = this.cx + nx * (R - th / 2 - r); b[1] = this.cy + ny * (R - th / 2 - r);
+        if (vn > 0) this.hit(nx, ny, vn, rel);
+      } else {
+        b[0] = this.cx + nx * (R + th / 2 + r); b[1] = this.cy + ny * (R + th / 2 + r);
+        if (vn < 0) this.hit(nx, ny, vn, rel);
+      }
+    }
+    hit(nx, ny, vn, rel) {
+      const b = this.ball;
+      b[2] -= 2 * vn * nx; b[3] -= 2 * vn * ny;
+      const sp = hypot(b[2], b[3]);
+      if (sp < this.v * 0.6) { const k = this.v / Math.max(sp, 1e-6); b[2] *= k; b[3] *= k; }
+      const k = this.k;
+      this.dmg[k] += 1;
+      if (this.cracks[k].length < 40) this.cracks[k].push([rel, crackPts(this.rng, this.s, this.th)]);
+      this.emit('tick', 0.35 + 0.5 * Math.min(1, this.dmg[k] / this.need()));
+      this.emit('bounce', Math.abs(vn) / (this.v * 1.5));
+      if (this.p.hits > 0 && this.dmg[k] >= this.need()) this.breakRing();
+    }
+    breakRing() {
+      const k = this.k, a = this.ringAngle(), gap = this.gap();
+      const [a0, a1] = gap > 0 ? [a + gap / 2, a + TAU - gap / 2] : [a, a + TAU];
+      this.shatterGlass(this.cx, this.cy, this.R[k], a0, a1, this.ringColor(k), this.th, 320 * this.s, this.spin);
+      this.emit('break', 0.6 + 0.4 * (k + 1) / this.n);
+      this.k += 1;
+      if (this.k >= this.n) { this.climax(); return; }
+      this.v = this.v0 * Math.pow(1 + this.p.accel / 100, this.k);
+      const sp = hypot(this.ball[2], this.ball[3]) || 1e-6;
+      this.ball[2] *= this.v / sp; this.ball[3] *= this.v / sp;
+      this.target = Math.min(this.target + this.p.grow * this.s, this.cap(this.k));
+    }
+    onClimax() {
+      const b = this.ball;
+      this.burst(b[0], b[1], 50, 800 * this.s, mix(this.ringColor(this.n - 1), WHITE, 0.4), 1.5, 5 * this.s);
+    }
+    forceFinish() { while (this.k < this.n) this.breakRing(); }
+    draw(cv) {
+      const a = this.ringAngle(), gap = this.gap(), th = this.th;
+      for (let i = this.k; i < this.n; i++) {
+        const R = this.R[i], c = this.ringColor(i);
+        const [a0, a1] = gap > 0 ? [a + gap / 2, a + TAU - gap / 2] : [a, a + TAU];
+        cv.arc(this.cx, this.cy, R, a0, a1, dim(c, 0.75), th);
+        cv.arc(this.cx, this.cy, R - th * 0.22, a0, a1, mix(c, WHITE, 0.65), Math.max(1, th * 0.18));
+        const crk = mix(c, WHITE, 0.85);
+        for (const [rel, branches] of this.cracks[i]) {
+          for (const br of branches) {
+            const pts = br.map(([da, dr]) => [this.cx + Math.cos(a + rel + da) * (R + dr), this.cy + Math.sin(a + rel + da) * (R + dr)]);
+            cv.poly(pts, crk, false, Math.max(1, th * 0.2), false);
+          }
+        }
+      }
+      const b = this.ball, c = mix(this.ringColor(Math.min(this.k, this.n - 1)), WHITE, 0.35);
+      cv.circle(b[0], b[1], b[4], c);
+      cv.circle(b[0], b[1], b[4] * 0.5, mix(c, WHITE, 0.75));
+      this.fx.draw(cv, this.t);
+    }
+  }
+
+  class Strings extends Scene {
+    static get BINS() { return 72; }
+    static get MAX_LINES() { return 160; }
+    setup() {
+      const p = this.p, s = this.s, r = this.rng;
+      this.A = Math.min(p.radius * s, Math.min(this.W, this.H) / 2 - 12 * s);
+      this.r = p.ball * s; this.v0 = p.speed * s; this.g = p.gravity * s;
+      this.goal = Math.trunc(p.goal);
+      this.hits = 0; this.anchors = [];
+      const a = r.random() * TAU;
+      this.b = [this.cx + Math.cos(a) * this.A * 0.3, this.cy + Math.sin(a) * this.A * 0.3,
+        Math.cos(a + 1.9) * this.v0, Math.sin(a + 1.9) * this.v0];
+      this.spPhase = r.random() * TAU;
+      this.spW = p.spike_spin * Math.PI / 180 * r.sign();
+      this.spHalf = 0.085;
+      this.heap = new Array(Strings.BINS).fill(0);
+      this.grain = 5 * s;
+      this.falling = [];
+      this.cutT = -9;
+    }
+    spikeAngles() {
+      const n = Math.trunc(this.p.spikes), out = [];
+      for (let i = 0; i < n; i++) out.push(this.spPhase + i * TAU / n + this.spW * this.t);
+      return out;
+    }
+    progress() { return Math.min(1, this.hits / this.goal); }
+    floorY(x) {
+      const B = Strings.BINS;
+      const i = Math.trunc(clamp((x - (this.cx - this.A)) / (2 * this.A) * B, 0, B - 1));
+      const u = (i + 0.5) / B * 2 - 1;
+      return [i, this.cy + this.A * Math.sqrt(Math.max(0, 1 - u * u)) - this.grain * (this.heap[i] + 0.5)];
+    }
+    drop(i) {
+      const B = Strings.BINS;
+      for (let n = 0; n < B; n++) {
+        let lo = i;
+        for (const j of [i - 1, i + 1]) if (j >= 0 && j < B && this.heap[j] + 1 < this.heap[lo]) lo = j;
+        if (lo === i) break;
+        i = lo;
+      }
+      this.heap[i] += 1;
+    }
+    step(dt) {
+      const b = this.b;
+      b[3] += this.g * dt; b[0] += b[2] * dt; b[1] += b[3] * dt;
+      const dx = b[0] - this.cx, dy = b[1] - this.cy, d = hypot(dx, dy) || 1e-9;
+      if (d + this.r > this.A && !this.done) {
+        const nx = dx / d, ny = dy / d;
+        b[0] = this.cx + nx * (this.A - this.r); b[1] = this.cy + ny * (this.A - this.r);
+        const vn = b[2] * nx + b[3] * ny;
+        if (vn > 0) {
+          b[2] -= 2 * vn * nx; b[3] -= 2 * vn * ny;
+          const want = this.v0 * clamp(this.ease, 0.7, 1.8), sp = hypot(b[2], b[3]) || 1e-6;
+          if (sp < want) { b[2] *= want / sp; b[3] *= want / sp; }
+          this.touch(Math.atan2(ny, nx));
+        }
+      }
+      if (this.falling.length) {
+        const keep = [];
+        for (const f of this.falling) {
+          f[2] += this.g * dt; f[1] += f[2] * dt;
+          const [i, fy] = this.floorY(f[0]);
+          if (f[1] >= fy) this.drop(i); else keep.push(f);
+        }
+        this.falling = keep;
+      }
+    }
+    touch(ang) {
+      this.hits += 1;
+      const onSpike = this.spikeAngles().some((sa) => Math.abs(wrap(ang - sa)) < this.spHalf);
+      if (onSpike) this.cut();
+      else {
+        this.anchors.push(ang);
+        if (this.anchors.length > Strings.MAX_LINES) this.anchors.shift();
+        this.emit('bounce', 0.4 + 0.4 * Math.min(1, this.anchors.length / 40));
+      }
+      if (this.p.pile) this.falling.push([this.cx + Math.cos(ang) * (this.A - this.grain), this.cy + Math.sin(ang) * (this.A - this.grain) - this.grain, 0]);
+      if (this.hits >= this.goal) this.climax();
+    }
+    cut() {
+      const b = this.b, r = this.rng;
+      for (const a of this.anchors.slice(-60)) {
+        const x = this.cx + Math.cos(a) * this.A, y = this.cy + Math.sin(a) * this.A;
+        const mx = (x + b[0]) / 2, my = (y + b[1]) / 2;
+        this.fx.add(this.t, mx, my, (r.random() - 0.5) * 300 * this.s, -r.random() * 260 * this.s, 0.7 + 0.5 * r.random(),
+          hypot(x - b[0], y - b[1]) * 0.5, this.lineColor(), 3, Math.atan2(y - b[1], x - b[0]), (r.random() - 0.5) * 6);
+      }
+      this.anchors = []; this.cutT = this.t;
+      this.emit('break', 0.7);
+    }
+    lineColor() { return this.p.white ? [235, 235, 240] : this.col(0); }
+    onClimax() {
+      this.cut();
+      this.shatterGlass(this.cx, this.cy, this.A, 0, TAU, [240, 240, 245], 4 * this.s, 380 * this.s);
+      this.burst(this.b[0], this.b[1], 40, 700 * this.s, WHITE, 1.3, 5 * this.s);
+    }
+    forceFinish() { this.hits = Math.max(this.hits, this.goal); this.climax(); }
+    draw(cv) {
+      const s = this.s, b = this.b, A = this.A;
+      if (!this.done) {
+        cv.circle(this.cx, this.cy, A, [240, 240, 245], 3 * s);
+        for (const sa of this.spikeAngles()) {
+          const h = this.spHalf;
+          cv.poly([[this.cx + Math.cos(sa - h) * A, this.cy + Math.sin(sa - h) * A],
+            [this.cx + Math.cos(sa) * (A - 34 * s), this.cy + Math.sin(sa) * (A - 34 * s)],
+            [this.cx + Math.cos(sa + h) * A, this.cy + Math.sin(sa + h) * A]], RED);
+        }
+      }
+      const lc = dim(this.lineColor(), 0.8);
+      for (const a of this.anchors) cv.line(this.cx + Math.cos(a) * A, this.cy + Math.sin(a) * A, b[0], b[1], lc, Math.max(1, 1.4 * s));
+      const gc = [225, 225, 232], B = Strings.BINS;
+      this.heap.forEach((h, i) => {
+        if (!h) return;
+        const u = (i + 0.5) / B * 2 - 1, x = this.cx + u * A, y0 = this.cy + A * Math.sqrt(Math.max(0, 1 - u * u));
+        for (let j = 0; j < h; j++) cv.circle(x, y0 - this.grain * (j + 0.5), this.grain * 0.5, gc);
+      });
+      for (const f of this.falling) cv.circle(f[0], f[1], this.grain * 0.5, gc);
+      if (!this.done) cv.circle(b[0], b[1], this.r, WHITE);
+      this.fx.draw(cv, this.t);
+    }
+  }
+
+  class MultiRim extends Scene {
+    setup() {
+      const p = this.p, s = this.s, r = this.rng;
+      this.A = Math.min(this.W, this.H) / 2 - 30 * s;
+      this.r = p.ball * s; this.v0 = p.speed * s; this.g = p.gravity * s;
+      this.goal = Math.trunc(p.goal);
+      this.w = p.spin * Math.PI / 180 * r.sign();
+      this.phase = r.random() * TAU;
+      const n = Math.trunc(p.sectors);
+      this.ops = [];
+      for (let i = 0; i < n; i++) {
+        if (r.random() < 0.45) this.ops.push(['+', r.randint(1, 3)]);
+        else this.ops.push(['x', r.randint(2, Math.trunc(p.maxmul))]);
+      }
+      const a = r.random() * TAU;
+      this.balls = [[this.cx, this.cy, Math.cos(a) * this.v0, Math.sin(a) * this.v0, 0, 0]];
+      this.flash = -9;
+      this.lit = new Array(n).fill(-9);
+    }
+    sectorAt(ang) { const n = this.ops.length; return Math.trunc(mod(ang - this.phase - this.w * this.t, TAU) / TAU * n) % n; }
+    progress() { return Math.min(1, Math.log(this.balls.length) / Math.log(this.goal)); }
+    step(dt) {
+      const nw = [];
+      for (const b of this.balls) {
+        b[3] += this.g * dt; b[0] += b[2] * dt; b[1] += b[3] * dt;
+        const dx = b[0] - this.cx, dy = b[1] - this.cy, d = hypot(dx, dy) || 1e-9;
+        if (d + this.r <= this.A) continue;
+        const nx = dx / d, ny = dy / d;
+        b[0] = this.cx + nx * (this.A - this.r); b[1] = this.cy + ny * (this.A - this.r);
+        const vn = b[2] * nx + b[3] * ny;
+        if (vn <= 0) continue;
+        b[2] -= 2 * vn * nx; b[3] -= 2 * vn * ny;
+        const sp = hypot(b[2], b[3]) || 1e-6;
+        if (sp < this.v0 * 0.7) { b[2] *= this.v0 / sp; b[3] *= this.v0 / sp; }
+        if (this.done || b[4] > this.t) continue;
+        b[4] = this.t + 0.25;
+        const i = this.sectorAt(Math.atan2(ny, nx));
+        if (this.rng.random() >= Math.min(1, 0.55 * this.ease)) { this.emit('tick', 0.25); continue; }
+        const [op, k] = this.ops[i], add = op === '+' ? k : k - 1;
+        const room = this.goal - this.balls.length - nw.length;
+        for (let j = 0; j < Math.min(add, room); j++) {
+          const rot = (0.3 + 0.6 * this.rng.random()) * this.rng.sign(), c = Math.cos(rot), sn = Math.sin(rot);
+          nw.push([b[0], b[1], b[2] * c - b[3] * sn, b[2] * sn + b[3] * c, this.t + 0.25, i]);
+        }
+        this.lit[i] = this.t;
+        this.emit('pop', 0.3 + 0.6 * Math.min(1, this.balls.length / this.goal));
+      }
+      if (nw.length) this.balls.push(...nw);
+      if (!this.done && this.balls.length >= this.goal) this.climax();
+    }
+    onClimax() {
+      this.flash = this.t;
+      const n = this.ops.length, a = this.phase + this.w * this.t;
+      for (let i = 0; i < n; i++)
+        this.shatterGlass(this.cx, this.cy, this.A + 8 * this.s, a + i * TAU / n, a + (i + 1) * TAU / n, this.col(i), 14 * this.s, 420 * this.s, this.w);
+      for (const b of this.balls) { b[2] *= 1.6; b[3] *= 1.6; }
+    }
+    forceFinish() { this.climax(); }
+    draw(cv) {
+      const s = this.s, n = this.ops.length, a = this.phase + this.w * this.t;
+      if (!this.done) {
+        this.ops.forEach(([op, k], i) => {
+          const a0 = a + i * TAU / n + 0.03, a1 = a + (i + 1) * TAU / n - 0.03, c = this.col(i);
+          const lit = this.t - this.lit[i] < 0.15;
+          cv.arc(this.cx, this.cy, this.A + 8 * s, a0, a1, lit ? mix(c, WHITE, 0.6) : c, 14 * s);
+          const am = (a0 + a1) / 2;
+          cv.text(opText(op, k), this.cx + Math.cos(am) * (this.A - 34 * s), this.cy + Math.sin(am) * (this.A - 34 * s), 22 * s, c);
+        });
+      }
+      for (const b of this.balls) {
+        const c = this.col(b[5] + 1);
+        cv.circle(b[0], b[1], this.r, c);
+        cv.circle(b[0], b[1], this.r * 0.45, mix(c, WHITE, 0.7));
+      }
+      cv.text(this.balls.length, this.cx, this.cy, 54 * s, this.t - this.flash > 0.4 ? WHITE : this.col(2));
+      this.fx.draw(cv, this.t);
+    }
+  }
+
+  class Grow extends Scene {
+    static get MAX_MARKS() { return 240; }
+    setup() {
+      const p = this.p, s = this.s, r = this.rng;
+      this.A = Math.min(p.radius * s, Math.min(this.W, this.H) / 2 - 12 * s);
+      this.r0 = Math.min(p.ball * s, this.A * 0.3);
+      this.rmax = this.A * 0.94;
+      this.v0 = p.speed * s; this.g = p.gravity * s;
+      const a = r.random() * TAU;
+      this.b = [this.cx, this.cy - this.A * 0.2, Math.cos(a) * this.v0, Math.sin(a) * this.v0, this.r0];
+      this.hits = 0; this.marks = [];
+    }
+    progress() { return Math.min(1, (this.b[4] - this.r0) / (this.rmax - this.r0)); }
+    step(dt) {
+      if (this.done) return;
+      const b = this.b;
+      b[3] += this.g * dt; b[0] += b[2] * dt; b[1] += b[3] * dt;
+      const dx = b[0] - this.cx, dy = b[1] - this.cy, d = hypot(dx, dy) || 1e-9;
+      if (d + b[4] <= this.A) return;
+      const nx = dx / d, ny = dy / d;
+      b[0] = this.cx + nx * (this.A - b[4]); b[1] = this.cy + ny * (this.A - b[4]);
+      const vn = b[2] * nx + b[3] * ny;
+      if (vn <= 0) return;
+      b[2] -= 2 * vn * nx; b[3] -= 2 * vn * ny;
+      const sp = hypot(b[2], b[3]) || 1e-6;
+      if (sp < this.v0 * 0.8) { b[2] *= this.v0 * 0.8 / sp; b[3] *= this.v0 * 0.8 / sp; }
+      this.hits += 1;
+      const stepR = (this.rmax - this.r0) / this.p.bounces * clamp(this.ease, 0.35, 3);
+      b[4] = Math.min(this.rmax, b[4] + stepR);
+      if (this.p.marks) {
+        this.marks.push([Math.atan2(ny, nx), this.hits]);
+        if (this.marks.length > Grow.MAX_MARKS) this.marks.shift();
+      }
+      this.emit('bounce', 0.3 + 0.6 * this.progress());
+      if (b[4] >= this.rmax) this.climax();
+    }
+    onClimax() {
+      const b = this.b;
+      this.shatterGlass(this.cx, this.cy, this.A, 0, TAU, mix(this.col(this.hits), WHITE, 0.4), 5 * this.s, 420 * this.s);
+      this.burst(b[0], b[1], 70, 900 * this.s, this.col(this.hits), 1.6, 6 * this.s);
+    }
+    forceFinish() { this.b[4] = this.rmax; this.climax(); }
+    draw(cv) {
+      const s = this.s, b = this.b;
+      if (!this.done) {
+        cv.circle(this.cx, this.cy, this.A, [235, 235, 242], 3 * s);
+        for (const [ang, ci] of this.marks) cv.arc(this.cx, this.cy, this.A + 7 * s, ang - 0.03, ang + 0.03, this.col(ci), 8 * s);
+        const c = this.col(this.hits);
+        cv.circle(b[0], b[1], b[4], c);
+        cv.circle(b[0], b[1], b[4] * 0.86, dim(c, 0.55));
+        cv.text(this.hits, b[0], b[1], Math.max(14 * s, b[4] * 0.42), WHITE);
+      }
+      this.fx.draw(cv, this.t);
+    }
+  }
+
+  class GlassGates extends Scene {
+    static get MAXB() { return 260; }
+    setup() {
+      const p = this.p, s = this.s, r = this.rng;
+      this.g = p.gravity * s; this.br = p.ball * s;
+      this.goal = Math.trunc(p.goal); this.hp = Math.trunc(p.hp);
+      const n = Math.trunc(p.rows), top = this.H * 0.3, bot = this.H * 0.82;
+      this.gates = [];
+      for (let j = 0; j < n; j++) {
+        const ng = r.random() < 0.6 ? 2 : 3;
+        for (let i = 0; i < ng; i++) {
+          this.gates.push({ row: j, y: top + (bot - top) * (j + 0.5) / n, x: this.W * (0.08 + 0.84 * (i + 0.5) / ng),
+            w: this.W * 0.84 / ng * 0.78, op: this.newOp(), dmg: 0, cracks: [], back: 0,
+            amp: this.W * 0.04 * r.random(), ph: r.random() * TAU, sp: (0.4 + 0.8 * r.random()) * r.sign() });
+        }
+      }
+      this.balls = []; this.count = 0; this.acc = 0; this.flash = -9;
+    }
+    newOp() {
+      const r = this.rng;
+      if (r.random() < 0.3) return ['+', r.randint(2, 5)];
+      return ['x', r.randint(2, Math.trunc(this.p.maxmul))];
+    }
+    gx(gt) { return gt.x + gt.amp * Math.sin(gt.ph + gt.sp * this.t); }
+    progress() { return Math.min(1, this.count / this.goal); }
+    step(dt) {
+      const r = this.rng, s = this.s;
+      if (!this.done) {
+        this.acc += dt * this.p.rate * clamp(this.ease, 0.35, 3);
+        while (this.acc >= 1) {
+          this.acc -= 1;
+          if (this.balls.length < GlassGates.MAXB) {
+            this.balls.push([this.cx + (r.random() - 0.5) * 40 * s, this.H * 0.08, (r.random() - 0.5) * 240 * s, 60 * s, 0, 0]);
+            this.emit('tick', 0.2);
+          }
+        }
+      }
+      for (const gt of this.gates) {
+        if (gt.back && this.t >= gt.back) { gt.back = 0; gt.dmg = 0; gt.cracks = []; gt.op = this.newOp(); }
+      }
+      const nw = [], keep = [];
+      for (const b of this.balls) {
+        const py = b[1];
+        b[3] += this.g * dt; b[0] += b[2] * dt; b[1] += b[3] * dt;
+        if (b[0] < this.br) { b[0] = this.br; b[2] = Math.abs(b[2]); }
+        else if (b[0] > this.W - this.br) { b[0] = this.W - this.br; b[2] = -Math.abs(b[2]); }
+        for (const gt of this.gates) {
+          const bit = 1 << gt.row;
+          if (gt.back || (b[4] & bit) || !(py < gt.y && gt.y <= b[1])) continue;
+          if (Math.abs(b[0] - this.gx(gt)) > gt.w / 2) continue;
+          b[4] |= bit;
+          const [op, k] = gt.op;
+          b[5] = k;
+          const add = op === '+' ? k : k - 1, room = GlassGates.MAXB - this.balls.length - nw.length;
+          for (let j = 0; j < add; j++) {
+            if (j >= room) { this.count += 1; continue; }
+            const off = (j % 2 ? 1 : -1) * Math.trunc((j + 2) / 2) * 70 * s;
+            nw.push([b[0], b[1], b[2] + off, b[3] * 0.9, b[4], k]);
+          }
+          this.hitGate(gt);
+        }
+        if (b[1] > this.H + this.br) this.count += 1; else keep.push(b);
+      }
+      this.balls = keep.concat(nw);
+      if (!this.done && this.count >= this.goal) this.climax();
+    }
+    hitGate(gt) {
+      gt.dmg += 1;
+      const r = this.rng, s = this.s;
+      if (gt.cracks.length < 14 && r.random() < 0.6) {
+        const x0 = (r.random() - 0.5) * gt.w * 0.9;
+        let y = -9 * s;
+        const pts = [[x0, y]];
+        for (let i = 0; i < 3; i++) { y += 6 * s; pts.push([x0 + (r.random() - 0.5) * 16 * s, y]); }
+        gt.cracks.push(pts);
+      }
+      this.emit('pop', 0.25 + 0.3 * Math.min(1, gt.dmg / this.hp));
+      if (gt.dmg >= this.hp) this.smash(gt);
+    }
+    smash(gt) {
+      const x = this.gx(gt), y = gt.y, w = gt.w, r = this.rng, n = Math.trunc(clamp(w / (16 * this.s), 6, 30));
+      for (let i = 0; i < n; i++) {
+        this.fx.add(this.t, x - w / 2 + w * (i + 0.5) / n, y, (r.random() - 0.5) * 300 * this.s, -r.random() * 260 * this.s,
+          0.9 + 0.7 * r.random(), 14 * this.s * (0.6 + 0.8 * r.random()), this.gateColor(gt), 2, r.random() * TAU, (r.random() - 0.5) * 12);
+      }
+      gt.back = this.t + 1.2;
+      this.emit('break', 0.6);
+    }
+    gateColor(gt) { const [op, k] = gt.op; return this.col(k + (op === '+' ? 3 : 0)); }
+    forceFinish() { this.count = Math.max(this.count, this.goal); this.climax(); }
+    onClimax() {
+      this.flash = this.t;
+      for (const gt of this.gates) if (!gt.back) this.smash(gt);
+      this.burst(this.cx, this.H * 0.1, 60, 900 * this.s, this.col(2), 1.5, 5 * this.s);
+    }
+    draw(cv) {
+      const s = this.s;
+      for (const gt of this.gates) {
+        if (gt.back) continue;
+        const x = this.gx(gt), y = gt.y, w = gt.w, c = this.gateColor(gt);
+        cv.rect(x - w / 2, y - 9 * s, x + w / 2, y + 9 * s, dim(c, 0.28));
+        cv.rect(x - w / 2, y - 9 * s, x + w / 2, y + 9 * s, mix(c, WHITE, 0.3), false, 2 * s);
+        cv.line(x - w / 2 + 6 * s, y - 5 * s, x - w / 6, y - 5 * s, mix(c, WHITE, 0.7), Math.max(1, 1.5 * s));
+        for (const pts of gt.cracks) cv.poly(pts.map(([px, py]) => [x + px, y + py]), mix(c, WHITE, 0.85), false, Math.max(1, 1.3 * s), false);
+        cv.text(opText(gt.op[0], gt.op[1]), x, y - 28 * s, 26 * s, c);
+      }
+      cv.circle(this.cx, this.H * 0.08, 20 * s, this.col(1), 3 * s);
+      for (const b of this.balls) cv.circle(b[0], b[1], this.br, b[5] ? this.col(b[5]) : WHITE);
+      cv.text(Math.min(this.count, this.goal), this.cx, this.H - 40 * s, 34 * s, this.t - this.flash > 0.4 ? WHITE : this.col(2));
+      this.fx.draw(cv, this.t);
+    }
+  }
+
   const CLASSES = {
     escape: Escape, multiply: Multiply, breaker: Breaker, lasers: Lasers, comet: Comet, duplicator: Duplicator,
     spikes: Spikes, spiral: Spiral, plinko: Plinko, race: Race, snake: Snake, hourglass: Hourglass, colorsort: ColorSort,
+    glass: Glass, strings: Strings, multirim: MultiRim, grow: Grow, glassgates: GlassGates,
   };
 
   // ------------------------------------------------------------------ engine

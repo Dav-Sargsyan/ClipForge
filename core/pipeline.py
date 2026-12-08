@@ -1,6 +1,6 @@
 """One run: link or file → analysis → best moments → vertical clips with subtitles.
 
-Everything about a run is kept in <output>/<date title>/project.json, so clips can be edited and
+Everything about a run is kept in <output>/<date title>/_src/project.json, so clips can be edited and
 re-rendered later (the downloaded pieces have a margin around each clip for moving its edges)."""
 import json
 import shutil
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, chat, compose, events, facecam, learn, paths, presets, render, scoring, settings as cfg,
+from . import (audio, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring, settings as cfg,
                sources, transcribe)
 from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
 from .log import log, log_exc
@@ -22,8 +22,9 @@ MARGIN = 15.0   # seconds of extra video kept before/after each clip for the edi
 
 
 class Job:
-    def __init__(self, text, s, chat_file=None, clips=None, range_=None, preset=None, checkpoint=None):
+    def __init__(self, text, s, chat_file=None, clips=None, range_=None, preset=None, checkpoint=None, over=None):
         self.text, self.s, self.chat_file = text, s, chat_file
+        self.over = dict(over or {})           # this run's own choices (start screen) over settings and preset
         self.preset = preset                   # a preset chosen for this run; None = the channel's, if any
         # a file where the run notes what is done (chosen moments, the project folder), so that a run stopped
         # or interrupted by closing the program continues from there instead of starting over
@@ -97,7 +98,7 @@ class Job:
             self.state.update(running=False, done=True)
 
     def _run(self):
-        s = self.s
+        s = base = self.s
         paths.ensure_dirs()
         self.stage("resolve")
         src = sources.resolve(self.text, s)
@@ -106,6 +107,10 @@ class Job:
         if pid:
             s = self.s = presets.apply(s, pid)
             log(f"preset: {pid}")
+        if self.over:
+            s = self.s = cfg.with_focus(dict(s, **self.over), self.over.get("focus"))
+            log(f"this run: {self.over}")
+        self.style = run_style(base, s)
         self._ck_load(src)
         self.ck.update(source=src.get("id"), text=self.text)
         self.state.update(title=src["title"], kind=src["kind"], channel=src.get("channel", ""),
@@ -184,20 +189,23 @@ class Job:
             self.check()
             chosen = scoring.pick(cands, self.want, s_eff)
             log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
+            self.spare = [_spare(c) for c in cands if all(c is not o for o in chosen) and not c.get("skip")][:30]
+            self.curve = _curve(score, duration)
 
         self._ck_save(chosen=chosen)
 
         # the project folder
         old = self.ck.get("project")
-        if old and (Path(old) / "project.json").exists():
+        if old and projects.is_project(old):
             pdir, proj = Path(old), load_project(old)
             self.state["project"] = str(pdir)
         else:
             out_root = Path(cfg.output_dir(s))
             pdir = out_root / safe_name(time.strftime("%Y-%m-%d %H-%M ") + src["title"], 80)
-            (pdir / "_src").mkdir(parents=True, exist_ok=True)
+            projects.side_dir(pdir)
             proj = {"dir": str(pdir), "source": src, "created": time.time(), "work": str(work), "clips": [],
-                    "preset": pid, "duration": duration}
+                    "preset": pid, "duration": duration, "spare": getattr(self, "spare", []),
+                    "curve": getattr(self, "curve", []), "style": getattr(self, "style", {})}
             if chat_total is not None:
                 proj["chat_file"] = str(self.chat_file)
             save_project(proj)
@@ -247,6 +255,7 @@ class Job:
             c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
             # the rest of a remembered look (camera below, separator, format...) as the clip's own
             c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
+            apply_style(c, proj.get("style"))
         save_project(proj)
 
         self.stage("render")
@@ -286,7 +295,7 @@ class Job:
                 raise
             with lock:
                 c["file"] = str(out)
-                c["thumb"] = str(out.with_suffix(".jpg"))
+                c["thumb"] = str(projects.side_file(out, ".jpg"))
                 c["rendered"] = time.time()
                 prog[c["n"]] = 1.0
                 save_project(proj)
@@ -320,6 +329,99 @@ class Job:
         return out
 
 
+def _spare(c):
+    """A moment that did not make it into the clips, kept so it can be made into one later."""
+    text = " ".join(w["w"] for w in c.get("words", []) if c["start"] <= w["s"] <= c["end"])
+    return {"start": round(c["start"], 2), "end": round(c["end"], 2), "peak": c["peak"], "score": c["score"],
+            "title": c.get("title", ""), "text": text[:220], "reasons": c.get("reasons", [])}
+
+
+def _curve(score, duration, step=5):
+    """The score along the source (0..100 per `step` seconds): the map of the stream on the project page."""
+    sc = np.asarray(score, dtype=np.float64)
+    n = max(1, int(np.ceil(duration / step)))
+    sc = np.where(sc < -1e8, np.nan, sc)
+    vals = []
+    for i in range(n):
+        part = sc[i * step:(i + 1) * step]
+        part = part[~np.isnan(part)] if len(part) else part
+        vals.append(float(part.max()) if len(part) else np.nan)
+    v = np.array(vals)
+    ok = ~np.isnan(v)
+    if not ok.any():
+        return [0] * n
+    lo, hi = np.percentile(v[ok], 5), np.max(v[ok])
+    v = np.where(ok, (v - lo) / max(1e-9, hi - lo), 0.0)
+    return [int(round(x)) for x in np.clip(v, 0, 1) * 100]
+
+
+# --- adding a moment afterwards: a spare one, or any piece the user points at ---
+
+# the look of a run with a preset / start-page choices: the clips keep it, so a later re-render (which starts
+# from the settings) does not lose it
+STYLE_SKIP = ("layout", "facecam", "face_x", "game_x", "split_file", "split_offset", "ret_seed", "ret_params", "ret_file")
+
+
+def run_style(base, s):
+    keys = [k for k in compose.LOOK_KEYS if k not in STYLE_SKIP] + list(presets.SUBS)
+    out = {k: s.get(k) for k in keys if s.get(k) != base.get(k)}
+    if out.get("ret_scene") == "random":
+        out.pop("ret_scene")   # chosen per clip anyway
+    return out
+
+
+def apply_style(c, style):
+    if not style:
+        return
+    for k, v in style.items():   # chosen for this run: over a channel's remembered frame too
+        if k in presets.SUBS:
+            c.setdefault("subs", {})[k] = v
+        else:
+            c[k] = v
+
+
+def add_moment(proj, start, end, s, progress=None):
+    """Download [start, end] of the source, transcribe it and render it as a new clip of the project."""
+    src = proj["source"]
+    duration = float(proj.get("duration") or src.get("duration") or end)
+    start, end = max(0.0, float(start)), min(duration, float(end))
+    if end - start < 3:
+        raise ValueError("Момент слишком короткий: нужно хотя бы 3 секунды")
+    report = progress or (lambda p: None)
+    pdir = Path(proj["dir"])
+    n = max([c["n"] for c in proj["clips"]] + [0]) + 1
+    seg = projects.side_dir(pdir) / f"clip{n:02d}.mp4"
+    a, b = max(0.0, start - MARGIN), min(duration, end + MARGIN)
+    sources.download_section(src, a, b, seg, s, lambda p, sp=None: report(0.4 * p))
+    seg_audio = audio.extract(seg, settings=s)
+    real = a
+    pcm_path = Path(proj.get("work", "")) / "audio.pcm"
+    if pcm_path.is_file():
+        found, conf = audio.align(audio.load(pcm_path), seg_audio, a)
+        if conf >= 0.3:
+            real = found
+    seg_end = real + len(seg_audio) / audio.SR
+    report(0.45)
+    ws = transcribe.words(seg_audio, real, s.get("language") or None, s)
+    transcribe.unload()
+    report(0.6)
+    look = proj.get("look") or {"layout": "blur"}
+    c = {"n": n, "id": f"c{n:02d}", "seg_file": str(seg), "seg_start": round(real, 3), "seg_end": round(seg_end, 3),
+         "start": max(real, start), "end": min(seg_end, end), "peak": int((start + end) / 2), "score": 0,
+         "words": ws, "words_range": [real, seg_end], "added": True,
+         "title": scoring.title(ws, start, end, int((start + end) / 2)) or "клип"}
+    c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
+    c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
+    apply_style(c, proj.get("style"))
+    out = pdir / f"{n:02d} {safe_name(c['title'], 50)}.mp4"
+    render.render(c, s, out, lambda p: report(0.6 + 0.4 * p))
+    c.update(file=str(out), thumb=str(projects.side_file(out, ".jpg")), rendered=time.time())
+    proj["clips"].append(c)
+    proj["spare"] = [m for m in proj.get("spare", []) if m["end"] <= start or m["start"] >= end]
+    save_project(proj)
+    return c
+
+
 # --- editing a clip afterwards ---
 
 def rerender(proj, clip_id, changes, s, progress=None):
@@ -347,9 +449,10 @@ def rerender(proj, clip_id, changes, s, progress=None):
     render.render(c, s, out, progress)
     if old and old != out and old.exists():
         old.unlink(missing_ok=True)
-        old.with_suffix(".jpg").unlink(missing_ok=True)
-        old.with_suffix(".ass").unlink(missing_ok=True)
-    c["file"], c["thumb"], c["rendered"] = str(out), str(out.with_suffix(".jpg")), time.time()
+        for ext in (".jpg", ".ass"):
+            old.with_suffix(ext).unlink(missing_ok=True)   # older runs
+            projects.side_file(old, ext).unlink(missing_ok=True)
+    c["file"], c["thumb"], c["rendered"] = str(out), str(projects.side_file(out, ".jpg")), time.time()
     save_project(proj)
     _learn(proj, c, "rerendered")
     return c

@@ -23,7 +23,7 @@ VERSION = 1
 
 LOOK = ["layout", "format", "cam_share", "cam_pos", "cam_width", "game_zoom", "sep", "sep_color",
         "split_video", "split_share", "split_zoom", "split_x", "ret_scene", "ret_random_params", "ret_params",
-        "ret_volume"]
+        "ret_volume", "overlays"]
 SUBS = ["subtitles", "sub_style"] + ["sub_" + k for k in subtitles.KEYS]
 LENGTH = ["clips", "min_len", "max_len", "target_len"]
 KEYS = LOOK + SUBS + LENGTH
