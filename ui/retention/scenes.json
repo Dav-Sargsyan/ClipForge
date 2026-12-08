@@ -1,0 +1,2978 @@
+{
+ "version": 1,
+ "phys_hz": 120,
+ "rate_min": 0.7,
+ "rate_max": 1.4,
+ "palettes": {
+  "neon": [
+   "#FF2E88",
+   "#00E5FF",
+   "#B6FF3B",
+   "#FFD23F",
+   "#9B5CFF",
+   "#FF6B35"
+  ],
+  "gold": [
+   "#D6B675",
+   "#F4E2B0",
+   "#B8914A",
+   "#FFF3D1",
+   "#E0A84E",
+   "#9C7A3C"
+  ],
+  "sunset": [
+   "#FF5E5B",
+   "#FF9F45",
+   "#FFD166",
+   "#EF476F",
+   "#C77DFF",
+   "#F78C6B"
+  ],
+  "ice": [
+   "#7DF9FF",
+   "#4CC9F0",
+   "#A0C4FF",
+   "#E0FBFC",
+   "#4895EF",
+   "#B8F2E6"
+  ],
+  "candy": [
+   "#FF8FAB",
+   "#A0E7E5",
+   "#FFE66D",
+   "#B4F8C8",
+   "#CDB4DB",
+   "#FFAFCC"
+  ],
+  "acid": [
+   "#CCFF00",
+   "#00FF9C",
+   "#FF00E6",
+   "#00F0FF",
+   "#FFE600",
+   "#7B61FF"
+  ],
+  "rainbow": [
+   "#FF3B3B",
+   "#FF9F1C",
+   "#FFE23B",
+   "#3BFF6E",
+   "#2EC4FF",
+   "#6A5BFF",
+   "#D45BFF"
+  ]
+ },
+ "scenes": [
+  {
+   "id": "escape",
+   "fill": "rings",
+   "name": "Побег из колец",
+   "accent": "#FF2E88",
+   "description": "Шар бьётся о вращающиеся кольца и вырывается сквозь щель — кольцо рассыпается.",
+   "params": [
+    {
+     "key": "rings",
+     "label": "Колец",
+     "type": "range",
+     "min": 3,
+     "max": 20,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      4,
+      14
+     ]
+    },
+    {
+     "key": "inner",
+     "label": "Внутренний радиус",
+     "type": "range",
+     "min": 40,
+     "max": 250,
+     "step": 5,
+     "default": 90,
+     "rand": [
+      60,
+      140
+     ]
+    },
+    {
+     "key": "spacing",
+     "label": "Шаг колец",
+     "type": "range",
+     "min": 12,
+     "max": 60,
+     "step": 1,
+     "default": 30,
+     "rand": [
+      18,
+      40
+     ]
+    },
+    {
+     "key": "gap",
+     "label": "Размер щели, °",
+     "type": "range",
+     "min": 15,
+     "max": 120,
+     "step": 1,
+     "default": 50,
+     "rand": [
+      30,
+      70
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 360,
+     "step": 5,
+     "default": 90,
+     "rand": [
+      40,
+      180
+     ]
+    },
+    {
+     "key": "shift",
+     "label": "Спиральный сдвиг, °",
+     "type": "range",
+     "min": 0,
+     "max": 90,
+     "step": 1,
+     "default": 15,
+     "rand": [
+      0,
+      40
+     ]
+    },
+    {
+     "key": "alt",
+     "label": "Встречное вращение",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2000,
+     "step": 10,
+     "default": 0,
+     "rand": [
+      0,
+      900
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 200,
+     "max": 1600,
+     "step": 10,
+     "default": 700,
+     "rand": [
+      450,
+      1000
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 6,
+     "max": 40,
+     "step": 1,
+     "default": 14,
+     "rand": [
+      9,
+      22
+     ]
+    },
+    {
+     "key": "balls",
+     "label": "Шаров",
+     "type": "range",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "default": 1,
+     "rand": [
+      1,
+      3
+     ]
+    },
+    {
+     "key": "grow",
+     "label": "Рост за удар",
+     "type": "range",
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "default": 0,
+     "rand": [
+      0,
+      0.6
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина кольца",
+     "type": "range",
+     "min": 2,
+     "max": 14,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      3,
+      9
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "multiply",
+   "fill": "goal",
+   "name": "Множители x1–x4",
+   "accent": "#FFD23F",
+   "description": "Шары падают сквозь движущиеся ворота x2, x3, x4 и множатся до цели.",
+   "params": [
+    {
+     "key": "rows",
+     "label": "Рядов ворот",
+     "type": "range",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      4
+     ]
+    },
+    {
+     "key": "maxmul",
+     "label": "Макс. множитель",
+     "type": "range",
+     "min": 2,
+     "max": 4,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      4
+     ]
+    },
+    {
+     "key": "gate_speed",
+     "label": "Скорость ворот",
+     "type": "range",
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "default": 1.0,
+     "rand": [
+      0.4,
+      1.8
+     ]
+    },
+    {
+     "key": "rate",
+     "label": "Шаров в секунду",
+     "type": "range",
+     "min": 1,
+     "max": 20,
+     "step": 0.5,
+     "default": 4,
+     "rand": [
+      2,
+      8
+     ]
+    },
+    {
+     "key": "goal",
+     "label": "Цель",
+     "type": "range",
+     "min": 100,
+     "max": 5000,
+     "step": 10,
+     "default": 1000,
+     "rand": [
+      300,
+      2000
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 300,
+     "max": 2000,
+     "step": 10,
+     "default": 900,
+     "rand": [
+      600,
+      1300
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 16,
+     "step": 1,
+     "default": 7,
+     "rand": [
+      5,
+      10
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "breaker",
+   "fill": "layers",
+   "name": "Разрушитель",
+   "accent": "#9B5CFF",
+   "description": "Быстрые шары разбивают сотовый кластер по одной ячейке, ускоряясь с каждым ударом.",
+   "params": [
+    {
+     "key": "layers",
+     "label": "Слоёв сот",
+     "type": "range",
+     "min": 2,
+     "max": 9,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      6
+     ]
+    },
+    {
+     "key": "hex",
+     "label": "Размер соты",
+     "type": "range",
+     "min": 14,
+     "max": 40,
+     "step": 1,
+     "default": 26,
+     "rand": [
+      18,
+      32
+     ]
+    },
+    {
+     "key": "hp",
+     "label": "Прочность",
+     "type": "range",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "default": 1,
+     "rand": [
+      1,
+      2
+     ]
+    },
+    {
+     "key": "balls",
+     "label": "Шаров",
+     "type": "range",
+     "min": 1,
+     "max": 6,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      5
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость",
+     "type": "range",
+     "min": 300,
+     "max": 2000,
+     "step": 10,
+     "default": 1000,
+     "rand": [
+      700,
+      1400
+     ]
+    },
+    {
+     "key": "speedup",
+     "label": "Ускорение за удар, %",
+     "type": "range",
+     "min": 0,
+     "max": 5,
+     "step": 0.1,
+     "default": 1.0,
+     "rand": [
+      0,
+      2
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "default": 12,
+     "rand": [
+      8,
+      18
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 1500,
+     "step": 10,
+     "default": 0,
+     "rand": [
+      0,
+      500
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "lasers",
+   "fill": "hp",
+   "name": "Лазерная битва секторов",
+   "accent": "#FF6B35",
+   "description": "Ядра команд крутят лазеры; павшее ядро отдаёт свой сектор победителю.",
+   "params": [
+    {
+     "key": "teams",
+     "label": "Команд",
+     "type": "range",
+     "min": 2,
+     "max": 8,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      6
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение лазеров, °/с",
+     "type": "range",
+     "min": 10,
+     "max": 180,
+     "step": 1,
+     "default": 60,
+     "rand": [
+      35,
+      110
+     ]
+    },
+    {
+     "key": "beams",
+     "label": "Лучей у ядра",
+     "type": "range",
+     "min": 1,
+     "max": 3,
+     "step": 1,
+     "default": 1,
+     "rand": [
+      1,
+      2
+     ]
+    },
+    {
+     "key": "hp",
+     "label": "Прочность ядер, с",
+     "type": "range",
+     "min": 1,
+     "max": 12,
+     "step": 0.5,
+     "default": 4,
+     "rand": [
+      2,
+      6
+     ]
+    },
+    {
+     "key": "core",
+     "label": "Размер ядра",
+     "type": "range",
+     "min": 16,
+     "max": 70,
+     "step": 1,
+     "default": 34,
+     "rand": [
+      24,
+      46
+     ]
+    },
+    {
+     "key": "orbit",
+     "label": "Орбита, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "default": 10,
+     "rand": [
+      0,
+      25
+     ]
+    },
+    {
+     "key": "beam",
+     "label": "Толщина луча",
+     "type": "range",
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      2,
+      6
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "comet",
+   "fill": "rings",
+   "name": "Комета в кольцах",
+   "accent": "#00E5FF",
+   "description": "Комета с длинным хвостом выгрызает куски колец и вырывается наружу.",
+   "params": [
+    {
+     "key": "rings",
+     "label": "Колец",
+     "type": "range",
+     "min": 2,
+     "max": 10,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      3,
+      7
+     ]
+    },
+    {
+     "key": "segments",
+     "label": "Сегментов в кольце",
+     "type": "range",
+     "min": 12,
+     "max": 72,
+     "step": 1,
+     "default": 36,
+     "rand": [
+      20,
+      48
+     ]
+    },
+    {
+     "key": "hp",
+     "label": "Прочность сегмента",
+     "type": "range",
+     "min": 1,
+     "max": 3,
+     "step": 1,
+     "default": 1,
+     "rand": [
+      1,
+      2
+     ]
+    },
+    {
+     "key": "inner",
+     "label": "Внутренний радиус",
+     "type": "range",
+     "min": 60,
+     "max": 260,
+     "step": 5,
+     "default": 120,
+     "rand": [
+      90,
+      170
+     ]
+    },
+    {
+     "key": "spacing",
+     "label": "Шаг колец",
+     "type": "range",
+     "min": 20,
+     "max": 80,
+     "step": 1,
+     "default": 48,
+     "rand": [
+      30,
+      60
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость кометы",
+     "type": "range",
+     "min": 300,
+     "max": 1500,
+     "step": 10,
+     "default": 650,
+     "rand": [
+      450,
+      900
+     ]
+    },
+    {
+     "key": "pull",
+     "label": "Притяжение к центру",
+     "type": "range",
+     "min": 0,
+     "max": 1500,
+     "step": 10,
+     "default": 500,
+     "rand": [
+      150,
+      900
+     ]
+    },
+    {
+     "key": "tail",
+     "label": "Длина хвоста",
+     "type": "range",
+     "min": 10,
+     "max": 120,
+     "step": 1,
+     "default": 50,
+     "rand": [
+      25,
+      90
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер кометы",
+     "type": "range",
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "default": 12,
+     "rand": [
+      8,
+      16
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 120,
+     "step": 1,
+     "default": 25,
+     "rand": [
+      0,
+      60
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина кольца",
+     "type": "range",
+     "min": 3,
+     "max": 16,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      5,
+      12
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "duplicator",
+   "fill": "goal",
+   "name": "Ловушки-дубликаторы",
+   "accent": "#B6FF3B",
+   "description": "Две дуги-ловушки вращаются навстречу; каждый удар о них клонирует шар.",
+   "params": [
+    {
+     "key": "trap",
+     "label": "Радиус ловушек",
+     "type": "range",
+     "min": 80,
+     "max": 320,
+     "step": 5,
+     "default": 170,
+     "rand": [
+      120,
+      240
+     ]
+    },
+    {
+     "key": "span",
+     "label": "Длина дуги, °",
+     "type": "range",
+     "min": 60,
+     "max": 170,
+     "step": 1,
+     "default": 140,
+     "rand": [
+      100,
+      160
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 20,
+     "max": 220,
+     "step": 5,
+     "default": 70,
+     "rand": [
+      40,
+      140
+     ]
+    },
+    {
+     "key": "goal",
+     "label": "Цель: шаров",
+     "type": "range",
+     "min": 16,
+     "max": 400,
+     "step": 1,
+     "default": 128,
+     "rand": [
+      64,
+      256
+     ]
+    },
+    {
+     "key": "chance",
+     "label": "Шанс клона, %",
+     "type": "range",
+     "min": 10,
+     "max": 100,
+     "step": 1,
+     "default": 60,
+     "rand": [
+      35,
+      90
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шаров",
+     "type": "range",
+     "min": 200,
+     "max": 1200,
+     "step": 10,
+     "default": 500,
+     "rand": [
+      350,
+      750
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 20,
+     "step": 1,
+     "default": 9,
+     "rand": [
+      6,
+      12
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 1500,
+     "step": 10,
+     "default": 0,
+     "rand": [
+      0,
+      600
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина дуг",
+     "type": "range",
+     "min": 3,
+     "max": 16,
+     "step": 1,
+     "default": 9,
+     "rand": [
+      6,
+      12
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "spikes",
+   "fill": "plats",
+   "name": "Шахта с шипами",
+   "accent": "#EF476F",
+   "description": "Шар прыгает по полкам шахты, ломает их или проскальзывает в щель — до финиша.",
+   "params": [
+    {
+     "key": "plats",
+     "label": "Полок",
+     "type": "range",
+     "min": 5,
+     "max": 40,
+     "step": 1,
+     "default": 15,
+     "rand": [
+      8,
+      24
+     ]
+    },
+    {
+     "key": "spacing",
+     "label": "Шаг полок",
+     "type": "range",
+     "min": 120,
+     "max": 400,
+     "step": 5,
+     "default": 220,
+     "rand": [
+      170,
+      300
+     ]
+    },
+    {
+     "key": "gap",
+     "label": "Ширина щели",
+     "type": "range",
+     "min": 40,
+     "max": 300,
+     "step": 5,
+     "default": 110,
+     "rand": [
+      70,
+      160
+     ]
+    },
+    {
+     "key": "gap_speed",
+     "label": "Скорость щели",
+     "type": "range",
+     "min": 0,
+     "max": 4,
+     "step": 0.1,
+     "default": 1.2,
+     "rand": [
+      0.5,
+      2.2
+     ]
+    },
+    {
+     "key": "hp",
+     "label": "Прочность полки",
+     "type": "range",
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      5
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 600,
+     "max": 3000,
+     "step": 10,
+     "default": 1600,
+     "rand": [
+      1200,
+      2200
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 10,
+     "max": 40,
+     "step": 1,
+     "default": 18,
+     "rand": [
+      13,
+      24
+     ]
+    },
+    {
+     "key": "width",
+     "label": "Ширина шахты, %",
+     "type": "range",
+     "min": 40,
+     "max": 95,
+     "step": 1,
+     "default": 70,
+     "rand": [
+      55,
+      85
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "spiral",
+   "fill": "balls",
+   "name": "Спиральные жёлоба",
+   "accent": "#4CC9F0",
+   "description": "Вращающаяся спираль, как архимедов винт, гонит шары по жёлобу в центр.",
+   "params": [
+    {
+     "key": "turns",
+     "label": "Витков",
+     "type": "range",
+     "min": 2,
+     "max": 6,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      5
+     ]
+    },
+    {
+     "key": "inner",
+     "label": "Радиус центра",
+     "type": "range",
+     "min": 30,
+     "max": 140,
+     "step": 1,
+     "default": 60,
+     "rand": [
+      45,
+      90
+     ]
+    },
+    {
+     "key": "groove",
+     "label": "Ширина жёлоба",
+     "type": "range",
+     "min": 30,
+     "max": 120,
+     "step": 1,
+     "default": 70,
+     "rand": [
+      50,
+      90
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 10,
+     "max": 240,
+     "step": 5,
+     "default": 100,
+     "rand": [
+      60,
+      160
+     ]
+    },
+    {
+     "key": "balls",
+     "label": "Шаров",
+     "type": "range",
+     "min": 5,
+     "max": 120,
+     "step": 1,
+     "default": 40,
+     "rand": [
+      20,
+      70
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 5,
+     "max": 30,
+     "step": 1,
+     "default": 13,
+     "rand": [
+      9,
+      17
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 300,
+     "max": 3000,
+     "step": 10,
+     "default": 1500,
+     "rand": [
+      900,
+      2000
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина стенки",
+     "type": "range",
+     "min": 3,
+     "max": 14,
+     "step": 1,
+     "default": 7,
+     "rand": [
+      5,
+      10
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "plinko",
+   "fill": "balls",
+   "name": "Плинко",
+   "accent": "#00FF9C",
+   "description": "Шарики сыплются сквозь треугольник штырьков и раскладываются по корзинам.",
+   "params": [
+    {
+     "key": "rows",
+     "label": "Рядов штырьков",
+     "type": "range",
+     "min": 6,
+     "max": 16,
+     "step": 1,
+     "default": 11,
+     "rand": [
+      8,
+      14
+     ]
+    },
+    {
+     "key": "balls",
+     "label": "Шаров всего",
+     "type": "range",
+     "min": 20,
+     "max": 600,
+     "step": 5,
+     "default": 150,
+     "rand": [
+      80,
+      300
+     ]
+    },
+    {
+     "key": "rate",
+     "label": "Шаров в секунду",
+     "type": "range",
+     "min": 1,
+     "max": 40,
+     "step": 0.5,
+     "default": 8,
+     "rand": [
+      4,
+      16
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 4,
+     "max": 16,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      6,
+      11
+     ]
+    },
+    {
+     "key": "peg",
+     "label": "Размер штырька",
+     "type": "range",
+     "min": 3,
+     "max": 14,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      4,
+      8
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 400,
+     "max": 2500,
+     "step": 10,
+     "default": 1300,
+     "rand": [
+      900,
+      1800
+     ]
+    },
+    {
+     "key": "bounce",
+     "label": "Упругость",
+     "type": "range",
+     "min": 0.2,
+     "max": 0.9,
+     "step": 0.05,
+     "default": 0.5,
+     "rand": [
+      0.35,
+      0.65
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "fill": "length",
+   "name": "Гонка шаров",
+   "accent": "#C77DFF",
+   "description": "Цветные шары мчатся вниз сквозь рампы, вертушки и штырьки — кто первым на финише?",
+   "params": [
+    {
+     "key": "racers",
+     "label": "Участников",
+     "type": "range",
+     "min": 3,
+     "max": 10,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      4,
+      8
+     ]
+    },
+    {
+     "key": "length",
+     "label": "Длина трассы",
+     "type": "range",
+     "min": 2000,
+     "max": 12000,
+     "step": 100,
+     "default": 5000,
+     "rand": [
+      3000,
+      7000
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 500,
+     "max": 2500,
+     "step": 10,
+     "default": 1300,
+     "rand": [
+      1000,
+      1700
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 10,
+     "max": 30,
+     "step": 1,
+     "default": 17,
+     "rand": [
+      13,
+      22
+     ]
+    },
+    {
+     "key": "bounce",
+     "label": "Упругость",
+     "type": "range",
+     "min": 0.2,
+     "max": 0.9,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.3,
+      0.6
+     ]
+    },
+    {
+     "key": "spinners",
+     "label": "Вертушки, %",
+     "type": "range",
+     "min": 0,
+     "max": 100,
+     "step": 1,
+     "default": 35,
+     "rand": [
+      15,
+      60
+     ]
+    },
+    {
+     "key": "pegs",
+     "label": "Штырьки, %",
+     "type": "range",
+     "min": 0,
+     "max": 100,
+     "step": 1,
+     "default": 35,
+     "rand": [
+      15,
+      60
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "snake",
+   "fill": "goal",
+   "name": "Кольцевая змейка",
+   "accent": "#FFD23F",
+   "description": "Змейка в круглой арене охотится за едой и растёт, пока не взорвётся радугой.",
+   "params": [
+    {
+     "key": "speed",
+     "label": "Скорость",
+     "type": "range",
+     "min": 150,
+     "max": 900,
+     "step": 10,
+     "default": 420,
+     "rand": [
+      300,
+      600
+     ]
+    },
+    {
+     "key": "turn",
+     "label": "Поворот, °/с",
+     "type": "range",
+     "min": 60,
+     "max": 720,
+     "step": 10,
+     "default": 260,
+     "rand": [
+      160,
+      420
+     ]
+    },
+    {
+     "key": "food",
+     "label": "Еды на поле",
+     "type": "range",
+     "min": 1,
+     "max": 12,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      3,
+      8
+     ]
+    },
+    {
+     "key": "growth",
+     "label": "Рост за еду",
+     "type": "range",
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      5
+     ]
+    },
+    {
+     "key": "goal",
+     "label": "Цель: длина",
+     "type": "range",
+     "min": 20,
+     "max": 300,
+     "step": 1,
+     "default": 120,
+     "rand": [
+      60,
+      180
+     ]
+    },
+    {
+     "key": "size",
+     "label": "Толщина",
+     "type": "range",
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "default": 14,
+     "rand": [
+      9,
+      18
+     ]
+    },
+    {
+     "key": "arena",
+     "label": "Арена, %",
+     "type": "range",
+     "min": 50,
+     "max": 100,
+     "step": 1,
+     "default": 92,
+     "rand": [
+      75,
+      96
+     ]
+    },
+    {
+     "key": "rainbow",
+     "label": "Радужное тело",
+     "type": "bool",
+     "default": true
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "hourglass",
+   "fill": "fill",
+   "name": "Песочные часы",
+   "accent": "#F4E2B0",
+   "description": "Цветной песок пересыпается сквозь горлышко и складывается в полосатую горку.",
+   "params": [
+    {
+     "key": "cell",
+     "label": "Песчинка",
+     "type": "range",
+     "min": 3,
+     "max": 12,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      4,
+      8
+     ]
+    },
+    {
+     "key": "width",
+     "label": "Ширина колбы, %",
+     "type": "range",
+     "min": 30,
+     "max": 90,
+     "step": 1,
+     "default": 62,
+     "rand": [
+      45,
+      80
+     ]
+    },
+    {
+     "key": "fill",
+     "label": "Заполнение, %",
+     "type": "range",
+     "min": 30,
+     "max": 100,
+     "step": 1,
+     "default": 85,
+     "rand": [
+      60,
+      95
+     ]
+    },
+    {
+     "key": "flow",
+     "label": "Поток, песчинок/с",
+     "type": "range",
+     "min": 20,
+     "max": 600,
+     "step": 5,
+     "default": 160,
+     "rand": [
+      80,
+      300
+     ]
+    },
+    {
+     "key": "neck",
+     "label": "Горлышко",
+     "type": "range",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "default": 2,
+     "rand": [
+      1,
+      3
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 300,
+     "max": 2500,
+     "step": 10,
+     "default": 1300,
+     "rand": [
+      800,
+      1800
+     ]
+    },
+    {
+     "key": "stripes",
+     "label": "Полос",
+     "type": "range",
+     "min": 1,
+     "max": 12,
+     "step": 1,
+     "default": 6,
+     "rand": [
+      3,
+      9
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "colorsort",
+   "fill": "per",
+   "name": "Сортировка цветов",
+   "accent": "#FF8FAB",
+   "description": "Пушка целится и отправляет каждый шар в колбу его цвета, пока всё не разложено.",
+   "params": [
+    {
+     "key": "colors",
+     "label": "Цветов",
+     "type": "range",
+     "min": 2,
+     "max": 8,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      3,
+      6
+     ]
+    },
+    {
+     "key": "per",
+     "label": "Шаров на цвет",
+     "type": "range",
+     "min": 3,
+     "max": 16,
+     "step": 1,
+     "default": 8,
+     "rand": [
+      5,
+      10
+     ]
+    },
+    {
+     "key": "interval",
+     "label": "Пауза между выстрелами, с",
+     "type": "range",
+     "min": 0.05,
+     "max": 1.0,
+     "step": 0.05,
+     "default": 0.3,
+     "rand": [
+      0.15,
+      0.45
+     ]
+    },
+    {
+     "key": "flight",
+     "label": "Время полёта, с",
+     "type": "range",
+     "min": 0.3,
+     "max": 1.2,
+     "step": 0.05,
+     "default": 0.6,
+     "rand": [
+      0.45,
+      0.8
+     ]
+    },
+    {
+     "key": "turn",
+     "label": "Поворот пушки, °/с",
+     "type": "range",
+     "min": 90,
+     "max": 1440,
+     "step": 10,
+     "default": 600,
+     "rand": [
+      300,
+      900
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 600,
+     "max": 3000,
+     "step": 10,
+     "default": 1600,
+     "rand": [
+      1200,
+      2000
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 8,
+     "max": 30,
+     "step": 1,
+     "default": 16,
+     "rand": [
+      12,
+      20
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "neon"
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      }
+     ],
+     "default": "gradient"
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#07070C"
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 1.0,
+     "rand": [
+      0.6,
+      1.5
+     ]
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.45,
+     "rand": [
+      0.0,
+      0.8
+     ]
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  }
+ ]
+}
