@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring, settings as cfg,
+from . import (audio, censor, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring, settings as cfg,
                sources, transcribe)
 from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
 from .log import log, log_exc
@@ -188,6 +188,8 @@ class Job:
                                        cancel=self.cancel, progress=lambda p: self.part(0.9 + 0.1 * p))
             self.check()
             chosen = scoring.pick(cands, self.want, s_eff)
+            for c in chosen:
+                censor.clean_clip(c, s.get("sub_censor"))
             log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
             self.spare = [_spare(c) for c in cands if all(c is not o for o in chosen) and not c.get("skip")][:30]
             self.curve = _curve(score, duration)
@@ -242,7 +244,7 @@ class Job:
         if proj.get("look"):
             look = proj["look"]   # found before the interruption
         elif s.get("layout") not in (None, "", "auto"):
-            look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": 0.5}
+            look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": s.get("face_x", 0.5)}
             if look["layout"] == "facecam" and not look["facecam"]:
                 look = dict(facecam.detect(self._frames(proj)), layout="facecam")
         elif remembered:
@@ -255,6 +257,8 @@ class Job:
             c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
             # the rest of a remembered look (camera below, separator, format...) as the clip's own
             c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
+            if s.get("game_x") is not None:   # the gameplay moved in the setup window
+                c.setdefault("game_x", s["game_x"])
             apply_style(c, proj.get("style"))
         save_project(proj)
 
@@ -420,6 +424,7 @@ def add_moment(proj, start, end, s, progress=None):
     c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
     c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
     apply_style(c, proj.get("style"))
+    censor.clean_clip(c, (c.get("subs") or {}).get("sub_censor") or s.get("sub_censor"))
     out = pdir / f"{n:02d} {safe_name(c['title'], 50)}.mp4"
     render.render(c, s, out, lambda p: report(0.6 + 0.4 * p))
     c.update(file=str(out), thumb=str(projects.side_file(out, ".jpg")), rendered=time.time())

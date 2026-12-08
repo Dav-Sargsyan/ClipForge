@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring,
+from . import (audio, censor, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring,
                settings as cfg, sources, transcribe)
 from .log import log, log_exc
 from .pipeline import MARGIN, _spare, apply_style, run_style
@@ -386,7 +386,7 @@ class LiveJob:
         stream = self._wait_stream(True)
         if not stream:
             return
-        key = f"{stream['kind']}:{stream['channel']}" if stream.get("channel") else None
+        key = self.key = f"{stream['kind']}:{stream['channel']}" if stream.get("channel") else None
         pid = self.preset or (presets.for_channel(s, key) if key else None)
         if pid:
             s = presets.apply(s, pid)
@@ -540,6 +540,8 @@ class LiveJob:
         taken = self.proj["clips"] + self.pending
         cands = [c for c in cands if all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in taken)]
         chosen = scoring.pick(cands, want, s_eff)
+        for c in chosen:
+            censor.clean_clip(c, s.get("sub_censor"))
         self.carry -= len(chosen)
         self.pending.extend(chosen)
         spare = [_spare(c) for c in cands if all(c is not o for o in chosen) and not c.get("skip")]
@@ -613,6 +615,7 @@ class LiveJob:
         c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
         c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
         apply_style(c, proj.get("style"))
+        censor.clean_clip(c, (c.get("subs") or {}).get("sub_censor") or s.get("sub_censor"))
         out = pdir / f"{n:02d} {safe_name(c.get('title') or 'клип', 50)}.mp4"
         render.render(c, s, out, lambda p: None)
         c.update(file=str(out), thumb=str(projects.side_file(out, ".jpg")), rendered=time.time())
@@ -625,9 +628,13 @@ class LiveJob:
     def _layout(self, seg):
         s = self.s
         if s.get("layout") not in (None, "", "auto"):
-            look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": 0.5}
+            look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": s.get("face_x", 0.5)}
             if look["layout"] != "facecam" or look["facecam"]:
                 return look
+        else:   # «Сама»: the frame remembered for the channel first, as a recording's run does
+            rem = (s.get("channels") or {}).get(getattr(self, "key", None) or "") or {}
+            if rem.get("layout"):
+                return dict(rem)
         try:
             n = len(audio.extract(seg, settings=s)) / audio.SR
             look = facecam.detect([(str(seg), [n * k for k in (0.25, 0.5, 0.75)])])

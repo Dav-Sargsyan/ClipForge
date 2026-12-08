@@ -93,7 +93,17 @@ class Compose(unittest.TestCase):
         im = Image.new("RGB", (200, 200), (0, 255, 0))
         im.paste((255, 0, 0), (60, 60, 140, 140))
         im.save(pic)
-        self.assertEqual(overlays.auto_key(pic), "#00FF00")
+        self.assertEqual(overlays.auto_key(pic), ("#00FF00", "chroma"))
+        # a photo (corners all different): «auto» cuts nothing; a grey background is keyed by RGB
+        import numpy as np
+        photo = self.tmp / "photo.jpg"
+        Image.fromarray(np.random.default_rng(1).integers(0, 255, (120, 160, 3), dtype=np.uint8)).save(photo)
+        self.assertIsNone(overlays.auto_key(photo))
+        grey = self.tmp / "grey.png"
+        g = Image.new("RGB", (100, 100), (40, 40, 40))
+        g.paste((200, 30, 30), (30, 30, 70, 70))
+        g.save(grey)
+        self.assertEqual(overlays.auto_key(grey), ("#282828", "rgb"))
         # over the black band above the picture («full» layout), so the frame behind it is known
         ovs = [{"type": "image", "file": str(pic), "x": 0.5, "y": 0.2, "w": 0.5, "key": "auto"},
                {"type": "text", "text": "Подпишись\nна канал", "x": 0.5, "y": 0.85, "size": 80, "box": True,
@@ -111,6 +121,29 @@ class Compose(unittest.TestCase):
         r, g, b = px.getpixel((540 - 230, 384))     # where the green was: the black band shows through
         self.assertTrue(max(r, g, b) < 40, (r, g, b))
         self.assertTrue(overlays.text_png(overlays.clean(ovs[1])).exists())
+
+    def test_swears_hidden_and_bleeped(self):
+        """«Мат»: the word is «Б*****» in the subtitles; the sound is silent (mute) or a 1 kHz beep there."""
+        import numpy as np
+        from core import audio, censor, render
+        words = [{"w": "привет", "s": 101.2, "e": 101.6}, {"w": "блядь,", "s": 102.5, "e": 103.0}]
+        self.assertEqual(censor.spans(words, 101.0, 104.0), [(1.46, 2.04)])
+        for mode in ("mute", "beep"):
+            out = self.tmp / f"bleep_{mode}.mp4"
+            render.render(self.clip(words=words, id="b" + mode), self.settings(sub_censor="first", sub_bleep=mode), out)
+            ass = (out.parent / "_src" / (out.stem + ".ass")).read_text(encoding="utf-8")
+            self.assertIn("Б****", ass)
+            self.assertNotIn("БЛЯДЬ", ass)
+            x = audio.extract(out)
+            sr = audio.SR
+            inside, outside = x[int(1.6 * sr):int(1.9 * sr)], x[int(0.4 * sr):int(1.2 * sr)]
+            rms = lambda a: float(np.sqrt(np.mean(a * a)))  # noqa: E731
+            self.assertGreater(rms(outside), 0.02)
+            if mode == "mute":
+                self.assertLess(rms(inside), rms(outside) * 0.1)
+            else:
+                f = np.abs(np.fft.rfft(inside))
+                self.assertAlmostEqual(np.argmax(f) * sr / len(inside), 1000, delta=40)   # the beep, not the 440
 
     def test_parallel_render_and_resume(self):
         """pipeline.Job renders 2 clips at a time and, run again, renders only what is missing."""
@@ -186,3 +219,14 @@ class Compose(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_titles_hide_swears_with_the_subtitles():
+    from core import censor
+    c = {"title": "Блядь, ебаные долбоёбы", "publish": {"title": "Блядь, ебаные долбоёбы", "hook": "сука!", "description": "небо"}}
+    censor.clean_clip(c, "first")
+    assert "Блядь" not in c["title"] and c["title"].startswith("Б")
+    assert c["publish"]["hook"] == "с***!" and c["publish"]["description"] == "небо"
+    d = {"title": "Блядь"}
+    censor.clean_clip(d, "off")
+    assert d["title"] == "Блядь"

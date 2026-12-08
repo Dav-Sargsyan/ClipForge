@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import compose, jobs, learn, llm, paths, presets, projects, publish, render, settings as cfg, subtitles, update  # noqa: E402
+from core import censor, compose, jobs, learn, llm, paths, presets, projects, publish, render, settings as cfg, subtitles, update  # noqa: E402
 from core.log import log, log_exc  # noqa: E402
 
 APP_VERSION = paths.version()
@@ -228,6 +228,7 @@ class Api:
         self._queue = jobs.Queue()
         self._pub_q = publish.Publisher()   # posting clips (YouTube, Upload-Post), its own thread
         self._extra_roots = set()     # more folders the media server may serve (split backgrounds of clips)
+        self._setup = None            # the setup window before a run: the source and a piece for its preview
         self._run_clips = (None, 0, [])  # (project dir, project.json mtime, clip views): cache for state()
         self._edits = {}              # "folder|clip id" → {"running", "queued", "progress", "error", "clip"}
         self._edit_queue = queue.Queue()
@@ -301,9 +302,9 @@ class Api:
         fonts = [dict(f, url=media_url(f["file"]) if f["file"] else "") for f in subtitles.fonts_info()]
         return {"settings": self._pub(), "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
                 "presets": subtitles.PRESETS, "effects": subtitles.EFFECTS, "anims": subtitles.ANIMS,
-                "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION,
+                "boxes": subtitles.BOXES, "censor": censor.MODES, "bleeps": censor.BLEEPS, "fonts": fonts, "version": APP_VERSION,
                 "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()},
-                "focus": cfg.FOCUS}
+                "focus": cfg.FOCUS, "loudness": {k: v[0] for k, v in compose.LOUDNESS.items()}}
 
     def sample_still(self):
         """A frame of the latest clip in its layout (no subtitles), for the subtitle preview in the settings."""
@@ -386,6 +387,10 @@ class Api:
         cfg.save(self._s)
         return {"settings": self._pub(), "before": before}
 
+    def random_look(self, base=None):
+        """A random look in sensible bounds for the setup window (nothing is saved)."""
+        return presets.random_values(dict(self._s, **(base or {})))
+
     def preset_random(self):
         before = dict(presets.capture(self._s), preset=self._s.get("preset", ""))
         self._s.update(presets.random_values(self._s), preset="")
@@ -399,12 +404,13 @@ class Api:
         cfg.save(self._s)
         return self._pub()
 
-    def preset_save(self, name, pid=None):
-        """The current settings as a preset: a new one, or over one of your own."""
-        pid = presets.save(name, presets.capture(self._s), pid or None)
-        self._s["preset"] = pid
-        cfg.save(self._s)
-        return self.presets()
+    def preset_save(self, name, pid=None, values=None):
+        """The current settings (or the setup window's `values`) as a preset: a new one, or over one of your own."""
+        pid = presets.save(name, presets.capture(dict(self._s, **(values or {}))), pid or None)
+        if not values:
+            self._s["preset"] = pid
+            cfg.save(self._s)
+        return dict(self.presets(), saved=pid)
 
     def preset_duplicate(self, pid):
         presets.duplicate(pid)
@@ -515,6 +521,102 @@ class Api:
             return ""
         self._extra_roots.add(str(Path(src).parent))
         return media_url(src)
+
+    # the setup window before a run: what the link is, a short piece of it for the live preview, what «Сама»
+    # finds in it, and what the channel has remembered
+    def setup_open(self, text, mode="vod"):
+        tok = uuid.uuid4().hex[:8]
+        self._setup = {"tok": tok, "stage": "resolve", "mode": mode, "src": None, "sample": None, "auto": None,
+                       "channel": None, "error": "", "note": ""}
+        threading.Thread(target=self._setup_work, args=(self._setup, (text or "").strip(), mode), daemon=True).start()
+        return {"tok": tok}
+
+    def setup_state(self):
+        return self._setup
+
+    def setup_close(self):
+        self._setup = None
+        return True
+
+    def _setup_work(self, st, text, mode):
+        from core import live, sources
+        d = paths.DATA / "setup"
+        d.mkdir(parents=True, exist_ok=True)
+        for f in d.glob("*"):
+            try:
+                f.unlink()
+            except OSError:
+                pass   # still open in the page
+        try:
+            if mode == "live":
+                info = live.find_stream(text, self._s)
+                if not info:
+                    st.update(stage="ready", note="Эфир сейчас не идёт: нарезка начнётся, когда он пойдёт. Превью без картинки.")
+                    return
+                src = {"kind": info["kind"], "title": info["title"], "channel": info["channel"], "duration": 0}
+            else:
+                src = sources.resolve(text, self._s)
+            st["src"] = {k: src.get(k) for k in ("kind", "title", "channel", "duration", "width", "height")}
+            if src.get("channel"):
+                key = f"{src['kind']}:{src['channel']}"
+                ch = (self._s.get("channels") or {}).get(key) or {}
+                st["channel"] = {"key": key, "name": src["channel"], "preset": presets.for_channel(self._s, key) or "",
+                                 "look": {k: v for k, v in ch.items() if k in compose.CHANNEL_KEYS and v is not None}}
+            st["stage"] = "sample"
+            out = d / f"sample_{st['tok']}.mp4"
+            if mode == "live":
+                hdr = "".join(f"{k}: {v}\r\n" for k, v in (info.get("headers") or {}).items())
+                sources.run_ffmpeg([*(["-headers", hdr] if hdr else []), "-i", info["url"], "-t", "14", "-map", "0:v:0",
+                                    "-map", "0:a:0?", "-c", "copy", out], self._s)
+            elif src["kind"] == "local":
+                # a small re-encoded piece: any file plays in the page
+                dur = src["duration"]
+                a = self._setup_at(dur)
+                sources.run_ffmpeg(["-ss", f"{a:.2f}", "-i", src["path"], "-t", "24", "-map", "0:v:0", "-map", "0:a:0?",
+                                    "-vf", "scale=-2:'min(720,ih)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+                                    "-c:a", "aac", "-b:a", "128k", out], self._s)
+            else:
+                a = self._setup_at(src["duration"])
+                sources.download_section(src, a, a + 24, out, self._s)
+            if self._setup is not st:
+                return
+            real = sources.probe_local(out, self._s)[0] or 14
+            st["sample"] = {"url": media_url(out), "file": str(out), "len": round(real, 2)}
+            st["stage"] = "faces"
+            from core import facecam
+            st["auto"] = facecam.detect([(str(out), [real * k for k in (0.2, 0.45, 0.7, 0.9)])])
+            st["stage"] = "ready"
+        except Exception as e:
+            log_exc("setup")
+            if st.get("src"):   # the source is fine, only the preview piece failed
+                st.update(stage="ready", note="Не скачался кусок для превью: картинки не будет, остальное работает")
+            else:
+                st.update(stage="error", error=str(e) or type(e).__name__)
+
+    def _setup_at(self, dur):
+        """Where the preview piece is taken: past the intro, about a third into the video."""
+        a = max(min(float(self._s.get("skip_start") or 0), dur * 0.5), dur * 0.33)
+        return max(0.0, min(a, dur - 24))
+
+    def setup_frame(self, at):
+        st = self._setup
+        if not st or not st.get("sample"):
+            return ""
+        out = paths.DATA / "setup" / f"frame_{st['tok']}.jpg"
+        render.frame(st["sample"]["file"], float(at), self._s, out)
+        return media_url(out)
+
+    def setup_remember(self, look):
+        """The frame chosen in the setup window, remembered for the source's channel."""
+        st = self._setup
+        ch = st and st.get("channel")
+        if not ch:
+            return {"ok": False}
+        chans = self._s.setdefault("channels", {})
+        keep = {k: v for k, v in (chans.get(ch["key"]) or {}).items() if k == "preset"}
+        chans[ch["key"]] = {**{k: v for k, v in (look or {}).items() if k in compose.CHANNEL_KEYS}, **keep}
+        cfg.save(self._s)
+        return {"ok": True, "channel": ch["name"]}
 
     # the run and the queue (core/jobs.py): one run at a time, the next starts when it ends
     def start(self, text, opts=None):

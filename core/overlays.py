@@ -68,7 +68,9 @@ def _rgb(h, default=(255, 255, 255)):
 
 
 def auto_key(file):
-    """The background colour of a picture: the median of its corners."""
+    """The background of a picture by its corners: (colour, "chroma" | "rgb") or None when the corners are not
+    one plain colour (a photo: nothing is cut). A colourful background (green, blue) is keyed by colour; a
+    grey, black or white one by RGB, so the photo's own greys stay."""
     import numpy as np
     from PIL import Image
     try:
@@ -76,22 +78,31 @@ def auto_key(file):
         im.seek(0)
         im = im.convert("RGB")
     except Exception:
-        return KEYS["green"]
+        return None
     w, h = im.size
     k = max(1, min(w, h) // 20)
     px = []
     for x0, y0 in ((0, 0), (w - k, 0), (0, h - k), (w - k, h - k)):
         px.append(np.asarray(im.crop((x0, y0, x0 + k, y0 + k))).reshape(-1, 3))
-    med = np.median(np.concatenate(px), axis=0).astype(int)
-    return "#%02X%02X%02X" % tuple(med)
+    allpx = np.concatenate(px).astype(float)
+    med = np.median(allpx, axis=0)
+    spread = np.mean(np.median(np.abs(allpx - med), axis=0))
+    apart = np.mean(np.abs(np.array([np.median(p, axis=0) for p in px]) - med))
+    if spread > 18 or apart > 30:
+        return None   # the corners differ: not a plain background
+    col = "#%02X%02X%02X" % tuple(med.astype(int))
+    return col, "chroma" if med.max() - med.min() > 60 else "rgb"
 
 
 def key_color(ov):
+    """(colour, "chroma" | "rgb") or None."""
     if ov["key"] == "auto":
         return auto_key(ov["file"])
     if ov["key"] == "custom":
-        return ov["key_color"]
-    return KEYS.get(ov["key"])
+        c = _rgb(ov["key_color"])
+        return ov["key_color"], "chroma" if max(c) - min(c) > 60 else "rgb"
+    c = KEYS.get(ov["key"])
+    return (c, "rgb" if ov["key"] in ("black", "white") else "chroma") if c else None
 
 
 def text_png(ov):
@@ -144,10 +155,11 @@ def add(g, v, overlays, frame_w, frame_h, dur):
         k = g.add_input(_input(ov, src))
         chain = ["format=rgba"]
         if ov["type"] == "image":
-            kc = key_color(ov) if ov["key"] != "off" else None
-            if kc:
+            kk = key_color(ov) if ov["key"] != "off" else None
+            if kk:
+                kc, mode = kk
                 hexc = "0x" + kc.lstrip("#").upper()
-                f = "colorkey" if ov["key"] in ("black", "white") else "chromakey"
+                f = "colorkey" if mode == "rgb" else "chromakey"
                 chain.append(f"{f}={hexc}:{ov['similarity']:.3f}:{ov['blend']:.3f}")
                 if f == "chromakey":
                     chain.append("despill=type=" + ("blue" if _rgb(kc)[2] > _rgb(kc)[1] else "green") + ":mix=0.6")

@@ -42,6 +42,7 @@ DEFAULTS = {
     "ret_params": {},            # {scene id: {param: value}} when not random
     "overlays": [],              # pictures and text over every new clip (core/overlays.py)
     "ret_volume": 0.0,           # its clicks under the stream's sound (0 = off)
+    "loudness": "normal",        # quiet | normal | loud (compose.LOUDNESS)
     "subtitles": True,
     # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
     "sub_style": "pop",
@@ -60,6 +61,8 @@ DEFAULTS = {
     "sub_effect": "pop",         # see subtitles.EFFECTS
     "sub_anim": "none",          # see subtitles.ANIMS
     "sub_pos": 0.0,              # 0 = automatic; otherwise vertical position 0..1
+    "sub_censor": "off",         # swear words in the text: off | first (Б***) | stars (censor.MODES)
+    "sub_bleep": "off",          # swear words in the sound: off | beep | mute (censor.BLEEPS)
     # smart picking (core/scoring.py SMART_DEFAULTS, core/semantic.py, core/llm.py, core/learn.py)
     "smart_scoring": True,       # False = the old ranking
     "smart_boundaries": True,    # clip edges on whole sentences

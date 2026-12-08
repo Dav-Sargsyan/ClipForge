@@ -27,11 +27,13 @@ LAYOUTS = {
     "split": "Видео + фон снизу",
     "retention": "Стрим + залипалка",
 }
+# how loud the clip is made: the loudnorm target, LUFS
+LOUDNESS = {"quiet": ("Тише", -17), "normal": ("Обычно", -14), "loud": ("Громче", -11)}
 SPLIT_LIKE = ("split", "retention")   # the stream on top, something below
 # what a clip may set for itself on top of the settings
 LOOK_KEYS = ("layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "cam_pos", "cam_width",
              "sep", "sep_color", "format", "split_video", "split_file", "split_offset", "split_share", "split_zoom",
-             "split_x", "ret_scene", "ret_seed", "ret_params", "ret_file", "ret_volume", "overlays")
+             "split_x", "ret_scene", "ret_seed", "ret_params", "ret_file", "ret_volume", "overlays", "loudness")
 # what the channel memory keeps: the look without the things that belong to one clip
 CHANNEL_KEYS = tuple(k for k in LOOK_KEYS if k not in ("split_file", "split_offset", "game_x", "ret_seed",
                                                         "ret_params", "ret_file"))

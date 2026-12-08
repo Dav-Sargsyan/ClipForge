@@ -7,13 +7,14 @@ import re
 import struct
 from pathlib import Path
 
-from . import paths
+from . import censor, paths
 
 W, H = 1080, 1920
 
 # the values of a look (settings keys are "sub_" + key)
 KEYS = ["font", "size", "upper", "words", "color", "hl", "outline_color", "outline", "shadow",
-        "box", "box_color", "box_alpha", "effect", "anim", "pos"]
+        "box", "box_color", "box_alpha", "effect", "anim", "pos", "censor", "bleep"]
+NOT_STYLE = ("pos", "censor", "bleep")   # the user's own, kept when a ready-made style is chosen
 
 EFFECTS = {   # how the spoken word stands out
     "none": "Только цвет", "pop": "Толчок", "bounce": "Прыжок", "glow": "Свечение",
@@ -26,7 +27,7 @@ BOXES = {"none": "Нет", "line": "Под строкой", "word": "Под сл
 
 _BASE = {"font": "Montserrat Black", "size": 84, "upper": True, "words": 3, "color": "#FFFFFF", "hl": "#FFE500",
          "outline_color": "#000000", "outline": 7, "shadow": 3, "box": "none", "box_color": "#000000",
-         "box_alpha": 0.6, "effect": "pop", "anim": "none", "pos": 0.0}
+         "box_alpha": 0.6, "effect": "pop", "anim": "none", "pos": 0.0, "censor": "off", "bleep": "off"}
 
 
 def _p(name, **kw):
@@ -183,6 +184,8 @@ def build(words, clip_start, clip_end, s, layout="blur", frame_h=H, auto_y=None)
     ws = [dict(w, s=w["s"] - clip_start, e=w["e"] - clip_start) for w in words
           if w["e"] > clip_start + 0.05 and w["s"] < clip_end - 0.05]
     ws = [w for w in ws if _clean(w["w"], upper)]
+    if st.get("censor") in ("first", "stars"):   # swear words: «б***» or «****»
+        ws = [dict(w, w=censor.mask(w["w"], st["censor"])) for w in ws]
     length = clip_end - clip_start
 
     head = f"""[Script Info]
@@ -288,6 +291,6 @@ def merge(settings, subs):
     subs = subs or {}
     p = PRESETS.get(subs.get("sub_style")) if "sub_effect" not in subs else None
     if p:
-        out.update({"sub_" + k: p[k] for k in KEYS if k != "pos"})
+        out.update({"sub_" + k: p[k] for k in KEYS if k not in NOT_STYLE})
     out.update(subs)
     return out

@@ -3,7 +3,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from . import compose, paths, projects, subtitles
+from . import censor, compose, paths, projects, subtitles
 from .log import log
 from .sources import probe_local, run_ffmpeg
 
@@ -96,13 +96,20 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
                 "-maxrate", "14M", "-bufsize", "28M", "-profile:v", "high"]
     else:
         venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", q, "-profile:v", "high"]
-    af = f"loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.12,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
+    lufs = compose.LOUDNESS.get(o.get("loudness"), compose.LOUDNESS["normal"])[1]
+    af = f"loudnorm=I={lufs}:TP=-1.5:LRA=11,afade=t=in:d=0.12,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
     tmp = out_mp4.with_name(out_mp4.stem + ".tmp.mp4")
+    # swear words bleeped or muted (core/censor.py), by the words' timing
+    snd = censor.bleep_filter(g, clip.get("words"), clip["start"], clip["end"],
+                              subtitles.resolve(sub_opts).get("bleep")) if _has_audio(clip, settings) else None
     if g.audio:
         # the animation's clicks quietly under the stream's sound
         k, vol = g.audio
-        g.chain(f"[0:a:0]anull[am0];[{k}:a]volume={vol:.2f}[am1];[am0][am1]amix=inputs=2:duration=first:"
+        g.chain(f"[{snd or '0:a:0'}]anull[am0];[{k}:a]volume={vol:.2f}[am1];[am0][am1]amix=inputs=2:duration=first:"
                 f"normalize=0,{af}[aout]")
+        amap = ["-map", "[aout]"]
+    elif snd:
+        g.chain(f"[{snd}]{af}[aout]")
         amap = ["-map", "[aout]"]
     else:
         amap = ["-map", "0:a:0?", "-af", af]
@@ -114,6 +121,13 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
     tmp.replace(out_mp4)
     thumb(out_mp4, min(dur / 2, 3.0), settings)
     return out_mp4
+
+
+def _has_audio(clip, settings):
+    r = subprocess.run([paths.ffprobe(settings), "-v", "error", "-select_streams", "a:0", "-show_entries",
+                        "stream=index", "-of", "csv=p=0", str(clip["seg_file"])],
+                       capture_output=True, text=True, creationflags=0x08000000)
+    return bool(r.stdout.strip())
 
 
 def _fps(video, settings):

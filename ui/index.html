@@ -64,7 +64,7 @@
               <button data-mode="live"><i class="ti ti-broadcast"></i>Эфир сейчас</button>
             </div>
             <h2 id="srcHead">Что нарезаем?</h2>
-            <p id="srcNote">Ссылка на запись стрима или видео. Можно просто перетащить файл в окно.</p>
+            <p id="srcNote">Ссылка на запись стрима или видео. Можно просто перетащить файл в окно. Дальше откроется настройка нарезки с превью.</p>
           </div>
           <div class="source-bar" id="sourceBar">
             <span class="src-icon" id="srcIcon"><i class="ti ti-link"></i></span>
@@ -78,73 +78,6 @@
             <span data-k="youtube"><i class="ti ti-brand-youtube"></i>YouTube</span>
             <span data-k="vk"><i class="ti ti-brand-vk"></i>VK Видео</span>
             <span data-k="local"><i class="ti ti-file"></i>Файл с диска</span>
-          </div>
-          <div class="params hidden" id="liveParams">
-            <div class="param">
-              <span class="p-label">Клипов в час</span>
-              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="optRate" type="number" min="1" max="30" value="6"><button data-step="1"><i class="ti ti-plus"></i></button></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Искать моменты</span>
-              <div class="select"><select id="optEvery"><option value="3">каждые 3 минуты</option><option value="5">каждые 5 минут</option><option value="10">каждые 10 минут</option><option value="20">каждые 20 минут</option></select></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Пресет</span>
-              <div class="select"><select id="optPresetLive"></select></div>
-            </div>
-            <div class="param grow">
-              <span class="p-label">Чат</span>
-              <span class="live-chat-note"><i class="ti ti-message-circle"></i>Twitch: читаю чат эфира сам, без входа в аккаунт</span>
-            </div>
-          </div>
-          <div class="params" id="vodParams">
-            <div class="param">
-              <span class="p-label">Клипов</span>
-              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input id="optClips" type="number" min="1" max="30" value="8"><button data-step="1"><i class="ti ti-plus"></i></button></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Где искать</span>
-              <div class="range-in"><input id="optFrom" type="text" placeholder="с начала"><span>—</span><input id="optTo" type="text" placeholder="до конца"></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Пресет</span>
-              <div class="select"><select id="optPreset"></select></div>
-            </div>
-            <div class="param grow">
-              <span class="p-label">Чат стрима</span>
-              <div class="chat-pick">
-                <button class="btn quiet sm" id="pickChat"><i class="ti ti-message-circle"></i><span id="chatName">Добавить файл чата</span></button>
-                <button class="icon-btn hidden" id="clearChat" title="Убрать чат"><i class="ti ti-x"></i></button>
-              </div>
-            </div>
-          </div>
-          <!-- this run's own choices: no trip to the settings for them -->
-          <div class="params params2" id="runOpts">
-            <div class="param">
-              <span class="p-label">Что искать</span>
-              <div class="select"><select id="optFocus"></select></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Раскладка</span>
-              <div class="select"><select id="optLayout"></select></div>
-            </div>
-            <div class="param hidden" id="optRetBox">
-              <span class="p-label">Залипалка</span>
-              <div class="select"><select id="optRet"></select></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Формат</span>
-              <div class="select"><select id="optFormat"></select></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Длина клипа, сек</span>
-              <div class="range-in"><input id="optMin" type="text" placeholder="от"><span>—</span><input id="optMax" type="text" placeholder="до"></div>
-            </div>
-            <div class="param">
-              <span class="p-label">Субтитры</span>
-              <div class="select"><select id="optSubs"></select></div>
-            </div>
-            <button class="btn quiet sm" id="optReset" title="Всё как в настройках"><i class="ti ti-arrow-back-up"></i>Сбросить</button>
           </div>
           <div class="live-panel hidden" id="livePanel">
             <div class="lp-head">
@@ -262,49 +195,16 @@
 
           <section class="set-sec" id="presetSec">
             <h3>Пресеты</h3>
-            <p class="sec-note">Пресет — весь вид клипа: раскладка, формат, субтитры, длина и число клипов. Нажми на пресет, и его значения станут настройками ниже.</p>
+            <p class="sec-note">Пресет — весь вид клипа: раскладка, формат, субтитры, текст и картинки, длина и число клипов. Выбирается в окне перед нарезкой. Нажми на пресет здесь, и окно будет открываться с ним.</p>
             <div class="pr-grid" id="prGrid"></div>
             <div class="pr-acts">
-              <button class="btn gold sm" id="prSave"><i class="ti ti-device-floppy"></i>Сохранить текущие как пресет</button>
-              <button class="btn quiet sm" id="prRandom" title="Случайный вид в разумных пределах; можно отменить"><i class="ti ti-dice-5"></i>Рандом</button>
+              <button class="btn gold sm" id="prSave"><i class="ti ti-device-floppy"></i>Сохранить обычные как пресет</button>
               <button class="btn quiet sm" id="prImport"><i class="ti ti-file-import"></i>Импорт</button>
             </div>
             <div class="pr-chans" id="prChans">
               <h4>Пресет для канала <small>нарезка записи этого канала возьмёт его сама</small></h4>
               <div id="prChanList"></div>
             </div>
-          </section>
-
-          <section class="set-sec">
-            <h3>Клипы</h3>
-            <div class="row-s"><div><b>Сколько клипов делать</b><small>Можно поменять перед каждой нарезкой</small></div>
-              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="clips" type="number" min="1" max="30"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
-            <div class="row-s"><div><b>Длина клипа</b><small>Минимум, к чему стремиться и максимум, в секундах</small></div>
-              <div class="trio"><label><input data-k="min_len" type="number" min="5" max="170"><span>мин</span></label><label><input data-k="target_len" type="number" min="8" max="170"><span>цель</span></label><label><input data-k="max_len" type="number" min="10" max="180"><span>макс</span></label></div></div>
-            <div class="row-s"><div><b>Расстояние между моментами</b><small>Чтобы клипы не повторяли одну и ту же сцену</small></div>
-              <div class="unit"><input data-k="min_gap" type="number" min="10" max="600"><span>сек</span></div></div>
-            <div class="row-s"><div><b>Пропустить начало и конец стрима</b><small>Заставка, «всем привет» и прощание</small></div>
-              <div class="trio two"><label><input data-k="skip_start" type="number" min="0"><span>начало, с</span></label><label><input data-k="skip_end" type="number" min="0"><span>конец, с</span></label></div></div>
-            <div class="row-s"><div><b>Язык речи</b><small>Для распознавания субтитров</small></div>
-              <div class="select"><select data-k="language"><option value="ru">Русский</option><option value="en">English</option><option value="uk">Українська</option><option value="">Определять сам</option></select></div></div>
-          </section>
-
-          <section class="set-sec">
-            <h3>Что искать</h3>
-            <p class="sec-note">Выбери, какие клипы нужны: программа сама расставит, что важнее. Это же можно выбрать на главной перед нарезкой.</p>
-            <div class="focus-grid" id="focusGrid"></div>
-            <details class="fine" id="fineW">
-              <summary>Тонкая настройка: что сильнее влияет на выбор</summary>
-              <div class="row-s"><div><b>Смех</b></div><div class="slider"><input data-k="w_laugh" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Крики и возгласы</b></div><div class="slider"><input data-k="w_scream" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Эмоции в речи</b><small>Мат, «что?!», быстрая речь</small></div><div class="slider"><input data-k="w_words" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Резкая громкость</b></div><div class="slider"><input data-k="w_loud" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Выстрелы и взрывы</b></div><div class="slider"><input data-k="w_gun" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Аплодисменты и толпа</b></div><div class="slider"><input data-k="w_hype" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Активность чата</b><small>Если добавлен файл чата</small></div><div class="slider"><input data-k="w_chat" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Музыка</b><small>Казино, фоновые песни: левее — такие куски реже</small></div><div class="slider"><input data-k="w_music" data-fmt="music" type="range" min="-3" max="1" step="0.1"><output></output></div></div>
-              <div class="row-s"><div><b>Смысл речи</b><small>Зацепки, вопросы, истории</small></div><div class="slider"><input data-k="w_semantic" data-fmt="w" type="range" min="0" max="2" step="0.1"><output></output></div></div>
-            </details>
           </section>
 
           <section class="set-sec">
@@ -326,41 +226,6 @@
               <div class="row-s"><div><b>Модель</b><small id="llmModelNote"></small></div><input type="text" data-k="llm_model" class="in-wide"></div>
               <div class="row-s"><div><b>Адрес</b><small>Для своего сервера; пусто — по умолчанию</small></div><input type="text" data-k="llm_base_url" class="in-wide"></div>
               <div class="row-s"><div><b>Проверка</b><small id="llmStatus">Нажми, чтобы проверить ключ и модель</small></div><button class="btn quiet sm" id="llmCheck"><i class="ti ti-plug-connected"></i>Проверить</button></div>
-            </div>
-          </section>
-
-          <section class="set-sec">
-            <h3>Кадр</h3>
-            <div class="row-s"><div><b>Раскладка</b><small>«Сама» ищет вебку на кадрах стрима</small></div>
-              <div class="select"><select data-k="layout">
-                <option value="auto">Сама</option><option value="facecam">Вебка + игра</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option><option value="split">Стрим + фоновое видео снизу</option><option value="retention">Стрим + залипалка снизу</option>
-              </select></div></div>
-            <div class="row-s"><div><b>Формат</b><small>9:16 для Shorts, TikTok и Reels; 4:5 и 1:1 для ленты</small></div>
-              <div class="select"><select data-k="format"><option value="9:16">9:16 — на весь экран</option><option value="4:5">4:5 — Instagram</option><option value="1:1">1:1 — квадрат</option></select></div></div>
-            <div class="row-s"><div><b>Вебка</b><small>Где она в раскладке «вебка + игра»</small></div>
-              <div class="select"><select data-k="cam_pos"><option value="top">Сверху</option><option value="bottom">Снизу</option></select></div></div>
-            <div class="row-s"><div><b>Высота вебки</b><small>Доля экрана в раскладке «вебка + игра»</small></div><div class="slider"><input data-k="cam_share" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></div>
-            <div class="row-s"><div><b>Ширина вебки</b><small>Уже 100% — по бокам размытая копия</small></div><div class="slider"><input data-k="cam_width" data-fmt="pct" type="range" min="0.3" max="1" step="0.01"><output></output></div></div>
-            <div class="row-s"><div><b>Линия между частями</b><small>Толщина разделителя; цвет меняется у клипа в редакторе</small></div><div class="slider"><input data-k="sep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></div>
-            <div class="row-s"><div><b>Фоновое видео</b><small id="splitInfo">Для раскладки «стрим + фоновое видео»: файл или папка (каждый клип возьмёт своё)</small></div>
-              <div class="row-btns"><button class="btn quiet sm" id="splitFile"><i class="ti ti-file"></i>Файл</button><button class="btn quiet sm" id="splitDir"><i class="ti ti-folder"></i>Папка</button><button class="icon-btn hidden" id="splitClear" title="Убрать"><i class="ti ti-x"></i></button></div></div>
-            <div class="row-s"><div><b>Залипалка</b><small>Для раскладки «стрим + залипалка». Наведи на сцену, чтобы посмотреть; нажми, чтобы выбрать</small></div>
-              <div class="select"><select data-k="ret_scene" id="retSceneSel"></select></div></div>
-            <div class="ret-gallery" id="retGallery"></div>
-            <div class="row-s"><div><b>Каждому клипу свои параметры</b><small>Кольца, цвета, скорость в разумных пределах: клипы не похожи друг на друга</small></div><label class="switch"><input data-k="ret_random_params" type="checkbox"><span></span></label></div>
-            <div class="row-s"><div><b>Звук залипалки</b><small>Щелчки отскоков под звуком стрима. В самом левом положении звука нет</small></div><div class="slider"><input data-k="ret_volume" data-fmt="vol" type="range" min="0" max="1" step="0.05"><output></output></div></div>
-            <div class="row-s"><div><b>Доля стрима</b><small>Сколько экрана сверху занимает стрим в раскладке с фоновым видео</small></div><div class="slider"><input data-k="split_share" data-fmt="pct" type="range" min="0.3" max="0.8" step="0.01"><output></output></div></div>
-          </section>
-
-          <section class="set-sec">
-            <h3>Субтитры</h3>
-            <div class="row-s"><div><b>Делать субтитры</b><small>Стиль ниже. Его можно поменять и у отдельного клипа в редакторе.</small></div><label class="switch"><input data-k="subtitles" type="checkbox"><span></span></label></div>
-            <div class="studio">
-              <div class="sd" id="sdSettings"></div>
-              <div class="studio-pv">
-                <div class="sub-phone" id="setPhone"><img id="setStill" alt=""><div class="sp-layer" id="setSubs"></div></div>
-                <p class="note">Так текст будет выглядеть в клипе. Тяни его мышкой выше или ниже.</p>
-              </div>
             </div>
           </section>
 
@@ -432,14 +297,21 @@
     <div class="editor hidden" id="editor">
       <header class="ed-bar pywebview-drag-region">
         <button class="icon-btn" id="edClose" title="Назад"><i class="ti ti-arrow-left"></i></button>
-        <input id="edTitle" class="ed-title" type="text" placeholder="Название клипа" spellcheck="false">
+        <input id="edTitle" class="ed-title no-setup" type="text" placeholder="Название клипа" spellcheck="false">
+        <div class="su-head only-setup"><span class="src-icon" id="suIcon"><i class="ti ti-link"></i></span><div class="su-name"><b id="suTitle">Открываю…</b><small id="suSub"></small></div></div>
         <span class="ed-dirty hidden" id="edDirty">Есть несохранённые изменения</span>
-        <button class="icon-btn danger" id="edDelete" title="Удалить клип"><i class="ti ti-trash"></i></button>
+        <div class="su-acts only-setup">
+          <div class="select su-preset" title="Пресет: весь вид клипа разом"><select id="suPreset"></select></div>
+          <button class="icon-btn" id="suRandom" title="Случайный вид в разумных пределах"><i class="ti ti-dice-5"></i></button>
+          <button class="icon-btn" id="suPresetSave" title="Сохранить всё как пресет"><i class="ti ti-device-floppy"></i></button>
+          <button class="btn quiet sm" id="suKeep" title="Окно будет открываться с этими настройками"><i class="ti ti-bookmark"></i>Сохранить как обычно</button>
+        </div>
+        <button class="icon-btn danger no-setup" id="edDelete" title="Удалить клип"><i class="ti ti-trash"></i></button>
         <button class="btn gold" id="edSave"><i class="ti ti-refresh"></i>Перемонтировать</button>
       </header>
       <div class="ed-body">
         <div class="ed-preview">
-          <div class="seg sm pv-mode" id="pvMode">
+          <div class="seg sm pv-mode no-setup" id="pvMode">
             <button data-m="live" title="Как будет выглядеть с изменениями: собирается на лету"><i class="ti ti-eye"></i>Превью</button>
             <button data-m="final" class="on" title="Смонтированный файл"><i class="ti ti-movie"></i>Готовый клип</button>
           </div>
@@ -455,7 +327,7 @@
           </div>
           <div class="pv-bar">
             <span id="pvTime">0:00 / 0:00</span>
-            <div class="pv-acts">
+            <div class="pv-acts no-setup">
               <button class="icon-btn" id="edOpen" title="Открыть в плеере"><i class="ti ti-external-link"></i></button>
               <button class="icon-btn" id="edReveal" title="Показать в папке"><i class="ti ti-folder"></i></button>
             </div>
@@ -465,11 +337,80 @@
 
         <div class="ed-panel">
           <div class="seg" id="edTabs">
-            <button data-et="cut" class="on"><i class="ti ti-scissors"></i>Обрезка</button>
+            <button data-et="moments" class="only-setup"><i class="ti ti-target"></i>Моменты</button>
+            <button data-et="cut" class="on no-setup"><i class="ti ti-scissors"></i>Обрезка</button>
             <button data-et="look"><i class="ti ti-layout-rows"></i>Кадр</button>
             <button data-et="subs"><i class="ti ti-badge-cc"></i>Субтитры</button>
             <button data-et="layers"><i class="ti ti-stack-2"></i>Текст и картинки</button>
-            <button data-et="info"><i class="ti ti-sparkles"></i>О клипе</button>
+            <button data-et="sound"><i class="ti ti-volume"></i>Звук</button>
+            <button data-et="info" class="no-setup"><i class="ti ti-sparkles"></i>О клипе</button>
+          </div>
+
+          <div class="et" id="et-moments">
+            <div class="su-state" id="suState"></div>
+            <section class="mo-sec">
+              <h4 class="mo-h">Сколько и где</h4>
+              <div class="row-s vod-only"><div><b>Сколько клипов</b><small>Самые яркие моменты видео</small></div>
+                <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-sk="clips" type="number" min="1" max="30"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+              <div class="row-s live-only"><div><b>Клипов в час эфира</b><small>Сколько лучших моментов брать из каждого часа</small></div>
+                <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-sk="live_rate" type="number" min="1" max="30"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+              <div class="row-s live-only"><div><b>Искать моменты</b><small>Как часто смотреть на новый кусок эфира</small></div>
+                <div class="select"><select data-sk="live_every"><option value="3">каждые 3 минуты</option><option value="5">каждые 5 минут</option><option value="10">каждые 10 минут</option><option value="20">каждые 20 минут</option></select></div></div>
+              <div class="row-s vod-only"><div><b>Где искать</b><small id="suRangeNote">Во всём видео</small></div>
+                <div class="range-in"><input id="suFrom" type="text" placeholder="с начала"><span>—</span><input id="suTo" type="text" placeholder="до конца"></div></div>
+              <div class="row-s vod-only"><div><b>Пропустить начало и конец</b><small>Заставка, «всем привет» и прощание</small></div>
+                <div class="trio two"><label><input data-sk="skip_start" type="number" min="0"><span>начало, с</span></label><label><input data-sk="skip_end" type="number" min="0"><span>конец, с</span></label></div></div>
+            </section>
+            <section class="mo-sec">
+              <h4 class="mo-h">Что искать</h4>
+              <div class="focus-grid" id="suFocus"></div>
+              <details class="fine">
+                <summary>Тонкая настройка: что сильнее влияет на выбор</summary>
+                <div class="row-s tight"><div><b>Смех</b></div><div class="slider"><input data-sk="w_laugh" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Крики и возгласы</b></div><div class="slider"><input data-sk="w_scream" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Эмоции в речи</b><small>Мат, «что?!», быстрая речь</small></div><div class="slider"><input data-sk="w_words" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Резкая громкость</b></div><div class="slider"><input data-sk="w_loud" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Выстрелы и взрывы</b></div><div class="slider"><input data-sk="w_gun" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Аплодисменты и толпа</b></div><div class="slider"><input data-sk="w_hype" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Активность чата</b></div><div class="slider"><input data-sk="w_chat" data-fmt="w" type="range" min="0" max="3" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Музыка</b><small>Казино, фоновые песни</small></div><div class="slider"><input data-sk="w_music" data-fmt="music" type="range" min="-3" max="1" step="0.1"><output></output></div></div>
+                <div class="row-s tight"><div><b>Смысл речи</b><small>Зацепки, вопросы, истории</small></div><div class="slider"><input data-sk="w_semantic" data-fmt="w" type="range" min="0" max="2" step="0.1"><output></output></div></div>
+              </details>
+            </section>
+            <section class="mo-sec">
+              <h4 class="mo-h">Клипы</h4>
+              <div class="row-s"><div><b>Длина клипа</b><small id="suLenNote">Клип кончается на конце фразы, поэтому длина гуляет между минимумом и максимумом</small></div>
+                <div class="trio"><label><input data-sk="min_len" type="number" min="5" max="170"><span>мин, с</span></label><label><input data-sk="target_len" type="number" min="8" max="170"><span>цель, с</span></label><label><input data-sk="max_len" type="number" min="10" max="180"><span>макс, с</span></label></div></div>
+              <div class="len-bar" id="suLenBar"><i></i><b></b><span></span></div>
+              <div class="row-s"><div><b>Расстояние между моментами</b><small>Чтобы два клипа не были об одной сцене</small></div>
+                <div class="unit"><input data-sk="min_gap" type="number" min="10" max="600"><span>сек</span></div></div>
+              <div class="row-s"><div><b>Язык речи</b><small>Для субтитров и поиска по словам</small></div>
+                <div class="select"><select data-sk="language"><option value="ru">Русский</option><option value="en">English</option><option value="uk">Українська</option><option value="">Определять сам</option></select></div></div>
+              <div class="row-s vod-only"><div><b>Чат стрима</b><small>Файл чата: всплески сообщений тоже станут моментами</small></div>
+                <div class="chat-pick">
+                  <button class="btn quiet sm" id="pickChat"><i class="ti ti-message-circle"></i><span id="chatName">Добавить файл чата</span></button>
+                  <button class="icon-btn hidden" id="clearChat" title="Убрать чат"><i class="ti ti-x"></i></button>
+                </div></div>
+              <div class="row-s live-only"><div><b>Чат</b><small>Twitch: читаю чат эфира сам, без входа в аккаунт</small></div><i class="ti ti-message-circle-check su-ok"></i></div>
+            </section>
+          </div>
+
+          <div class="et" id="et-sound">
+            <section class="mo-sec">
+              <h4 class="mo-h">Громкость клипа</h4>
+              <div class="chips" id="sndLoud"></div>
+              <p class="note">Звук выравнивается по громкости, как принято на YouTube и в TikTok. «Громче» — для тихих стримеров.</p>
+            </section>
+            <section class="mo-sec">
+              <h4 class="mo-h">Мат в звуке</h4>
+              <div class="chips" id="sndBleep"></div>
+              <p class="note">«Запикать» — писк поверх слова, «Заглушить» — тишина на слове. В превью слово глушится. Мат в тексте прячется во вкладке «Субтитры».</p>
+            </section>
+            <section class="mo-sec only-ret">
+              <h4 class="mo-h">Звук залипалки</h4>
+              <div class="look-sliders one"><label><span>Щелчки отскоков</span><div class="slider"><input id="lkRetVol" data-fmt="vol" type="range" min="0" max="1" step="0.05"><output></output></div></label></div>
+              <p class="note">Тихо под звуком стрима. В самом левом положении звука нет.</p>
+            </section>
           </div>
 
           <div class="et on" id="et-cut">
@@ -498,6 +439,7 @@
 
           <div class="et" id="et-look">
             <div class="layouts" id="layoutSeg">
+              <button data-l="auto" class="only-setup"><span class="lay lay-au"><i></i><b>?</b></span>Сама</button>
               <button data-l="facecam"><span class="lay lay-fc"><i></i><i></i></span>Вебка + игра</button>
               <button data-l="blur"><span class="lay lay-bl"><i></i></span>Размытый фон</button>
               <button data-l="crop"><span class="lay lay-cr"><i></i></span>Обрезка</button>
@@ -525,12 +467,16 @@
             </div>
             <p class="note" id="lookHint"></p>
             <div class="ret-pick only-ret">
-              <div class="select"><select id="lkRetScene"></select></div>
-              <button class="btn quiet sm" id="lkRetNew" title="Новые случайные параметры этой сцены"><i class="ti ti-dice-5"></i>Другая</button>
+              <div class="ret-gallery" id="retGallery"></div>
+              <div class="ret-acts">
+                <button class="btn quiet sm" id="lkRetNew" title="Новые случайные параметры этой сцены"><i class="ti ti-dice-5"></i>Другие параметры</button>
+                <label class="sw-label only-setup"><span class="switch"><input id="lkRetRand" type="checkbox"><span></span></span>Каждому клипу свои параметры</label>
+              </div>
             </div>
             <div class="split-src only-splitvid">
               <i class="ti ti-movie"></i><span id="lkSplitName">Фон не выбран</span>
               <button class="btn quiet sm" id="lkSplitPick"><i class="ti ti-file-plus"></i>Другое видео</button>
+              <button class="btn quiet sm only-setup" id="lkSplitDir" title="Каждый клип возьмёт своё видео из папки"><i class="ti ti-folder"></i>Папка</button>
             </div>
             <div class="look-sliders">
               <label class="only-facecam"><span>Высота вебки</span><div class="slider"><input id="lkCam" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></label>
@@ -540,14 +486,13 @@
               <label class="only-facecam"><span>Сдвиг игры</span><div class="slider"><input id="lkGameX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
               <label class="only-crop"><span>Сдвиг обрезки</span><div class="slider"><input id="lkFaceX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
               <label class="only-split"><span>Сдвиг стрима</span><div class="slider"><input id="lkSplitX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
-              <label class="only-ret"><span>Звук залипалки</span><div class="slider"><input id="lkRetVol" data-fmt="vol" type="range" min="0" max="1" step="0.05"><output></output></div></label>
               <label class="only-seams"><span>Линия между</span><div class="slider"><input id="lkSep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></label>
             </div>
             <div class="look-row only-seams" id="lkSepColorRow">
               <span>Цвет линии</span>
               <div class="swatches" id="lkSepColor"></div>
             </div>
-            <div class="look-acts">
+            <div class="look-acts no-setup">
               <button class="btn quiet sm" id="lookRemember"><i class="ti ti-bookmark"></i>Запомнить для канала</button>
               <button class="btn quiet sm" id="lookAll"><i class="ti ti-copy"></i>Применить ко всем клипам</button>
             </div>
@@ -561,7 +506,7 @@
             </div>
             <div class="ov-list" id="ovList"></div>
             <div class="ov-edit hidden" id="ovEdit"></div>
-            <div class="look-acts ov-acts">
+            <div class="look-acts ov-acts no-setup">
               <button class="btn quiet sm" id="ovAll"><i class="ti ti-copy"></i>На все клипы нарезки</button>
               <button class="btn quiet sm" id="ovDefault"><i class="ti ti-bookmark"></i>Для всех новых клипов</button>
             </div>
@@ -597,12 +542,12 @@
 
           <div class="et" id="et-subs">
             <div class="sb-top">
-              <label class="sb-on"><span class="switch"><input id="sbOn" type="checkbox"><span></span></span><b>Субтитры в этом клипе</b></label>
-              <button class="btn quiet sm" id="sbDefault" title="Новые нарезки будут с этим стилем"><i class="ti ti-star"></i>Сделать стилем по умолчанию</button>
+              <label class="sb-on"><span class="switch"><input id="sbOn" type="checkbox"><span></span></span><b id="sbOnLabel">Субтитры в этом клипе</b></label>
+              <button class="btn quiet sm no-setup" id="sbDefault" title="Новые нарезки будут с этим стилем"><i class="ti ti-star"></i>Сделать стилем по умолчанию</button>
             </div>
             <div class="sd" id="sdEditor"></div>
-            <h4 class="lines-h">Текст <small>исправь слова, если нейросеть ослышалась — время строки сохранится</small></h4>
-            <div class="lines" id="sbLines"></div>
+            <h4 class="lines-h no-setup">Текст <small>исправь слова, если нейросеть ослышалась — время строки сохранится</small></h4>
+            <div class="lines no-setup" id="sbLines"></div>
           </div>
         </div>
       </div>

@@ -4,7 +4,20 @@
 // Plus the subtitle designer: presets, font, colours, background, effects, position.
 
 const SUB_KEYS = ["font", "size", "upper", "words", "color", "hl", "outline_color", "outline", "shadow",
-                  "box", "box_color", "box_alpha", "effect", "anim", "pos"];
+                  "box", "box_color", "box_alpha", "effect", "anim", "pos", "censor", "bleep"];
+const NOT_STYLE = ["pos", "censor", "bleep"];   // the user's own: a ready-made style does not change them
+// swear words: the same list as core/censor.py
+const SWEAR = new RegExp("(х[уy][йёеяюи]|пизд|п[иі]зж|(?:^|[^а-яё])(?:за|на|по|у|вы|от|об|до|раз|роз|про|пере|под|недо|при|из|с[ъь]|въ|взъ|подъ|отъ|объ|разъ|изъ)?[её]б(?:а|л|н|у|ы|и|ё|е|о|ит|к)" +
+  "|(?:^|[^а-яё])бля|(?:^|[^а-яё])сук(?:а|и|у|ой|ам|ами|ах|ин|ен)?(?:$|[^а-яё])|(?:^|[^а-яё])суч(?:к|ар|ий|ь)|(?:^|[^а-яё])муд(?:ак|ил|оз|оёб|оеб|ень|ач)" +
+  "|(?:^|[^а-яё])п[еи]д(?:[оа]р|ик|ри)|(?:^|[^а-яё])г[ао]нд[оа]н|залуп|шлюх|дроч|(?:^|[^а-яё])манд(?:а|ой|у|ы)(?:$|[^а-яё])" +
+  "|fuck|shit|bitch|cunt|motherf|asshole|\\bdick(?:head)?\\b|\\bniggae?r?)", "i");
+function censorWord(w, mode) {
+  if ((mode !== "first" && mode !== "stars") || !SWEAR.test(String(w).toLowerCase())) return w;
+  const m = String(w).match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su);
+  if (!m || !m[2]) return w;
+  const core = [...m[2]];
+  return m[1] + (mode === "first" ? core[0] + "*".repeat(core.length - 1) : "*".repeat(core.length)) + m[3];
+}
 const SWATCHES = ["#FFFFFF", "#FFE500", "#FFD400", "#FF8A00", "#FF3B3B", "#FF4FA3", "#F05CFF", "#7C4DFF",
                   "#39E6FF", "#5AFF40", "#1A1A1A", "#000000"];
 let FONT_INFO = {};      // name → {family, scale}
@@ -27,8 +40,9 @@ function lookOf(o) {
   return v;
 }
 
-function cleanWord(w, upper) {
+function cleanWord(w, upper, censor) {
   let t = String(w).trim().replace(/^[,.;:…"«»]+|[,.;:…"«»]+$/g, "");
+  t = censorWord(t, censor);
   return upper ? t.toUpperCase() : t;
 }
 function subChunks(words, max) {   // the same grouping as subtitles.chunks
@@ -105,7 +119,7 @@ class SubPreview {
     if (!this.look || !this.words) return;
     const v = this.look, up = !!v.upper;
     const ws = this.words.filter((w) => w.e > this.start + 0.05 && w.s < this.end - 0.05)
-      .map((w) => ({ w: w.w, s: w.s - this.start, e: w.e - this.start, t: cleanWord(w.w, up) })).filter((w) => w.t);
+      .map((w) => ({ w: w.w, s: w.s - this.start, e: w.e - this.start, t: cleanWord(w.w, up, v.censor) })).filter((w) => w.t);
     this.length = this.end - this.start;
     this.groups = subChunks(ws, +v.words || 3).map((g, gi, all) => {
       const nxt = gi + 1 < all.length ? all[gi + 1][0].s : this.length;
@@ -321,6 +335,11 @@ function buildDesigner(root, get, set) {
       <div class="chips">${chip("pos", "0", "Авто")}${chip("pos", "0.22", "Сверху")}${chip("pos", "0.5", "По центру")}${chip("pos", "0.78", "Снизу")}</div>
       <div class="sd-grid"><label><span>Точно</span><div class="slider"><input data-key="pos" data-fmt="pos" type="range" min="0" max="0.92" step="0.01"><output></output></div></label></div>
       <p class="note">Или перетащи текст мышкой прямо в превью.</p>
+    </div>
+    <div class="sd-block">
+      <div class="sd-h">Мат в тексте</div>
+      <div class="chips">${Object.entries(INIT.censor || {}).map(([k, n]) => chip("censor", k, n)).join("")}</div>
+      <p class="note">Мат находится по распознанной речи. Запикать его в звуке — во вкладке «Звук».</p>
     </div>`;
 
   const val = (k) => get()["sub_" + k];
@@ -358,7 +377,7 @@ function buildDesigner(root, get, set) {
     pz.innerHTML = `<div class="sp-line static" style="width:100%">${lineHTML(p, toks, 1, 0.6, k, { noScale: true })}</div>`;
     b.onclick = () => {
       const ch = { sub_style: b.dataset.p };
-      for (const key of SUB_KEYS) if (key !== "pos") ch["sub_" + key] = p[key];
+      for (const key of SUB_KEYS) if (!NOT_STYLE.includes(key)) ch["sub_" + key] = p[key];
       change(ch);
     };
   });
@@ -380,7 +399,7 @@ function buildDesigner(root, get, set) {
   return { sync };
 }
 function matchesPreset(v, p) {
-  return SUB_KEYS.every((k) => k === "pos" || String(v[k]).toUpperCase() === String(p[k]).toUpperCase());
+  return SUB_KEYS.every((k) => NOT_STYLE.includes(k) || String(v[k]).toUpperCase() === String(p[k]).toUpperCase());
 }
 
 // drag the subtitles up and down in a preview
