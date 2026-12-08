@@ -84,6 +84,10 @@
               <span class="p-label">Где искать</span>
               <div class="range-in"><input id="optFrom" type="text" placeholder="с начала"><span>—</span><input id="optTo" type="text" placeholder="до конца"></div>
             </div>
+            <div class="param">
+              <span class="p-label">Пресет</span>
+              <div class="select"><select id="optPreset"></select></div>
+            </div>
             <div class="param grow">
               <span class="p-label">Чат стрима</span>
               <div class="chat-pick">
@@ -115,6 +119,17 @@
             <span id="jobTime"></span>
           </div>
           <div class="job-err hidden" id="jobErr"></div>
+        </div>
+
+        <div class="block hidden" id="queueBlock">
+          <div class="block-head"><h3>Очередь</h3>
+            <div class="q-acts">
+              <button class="btn gold sm hidden" id="qResume"><i class="ti ti-player-play"></i>Продолжить очередь</button>
+              <button class="btn quiet sm hidden" id="qPause" title="Текущая нарезка доработает, следующая не начнётся"><i class="ti ti-player-pause"></i>Пауза после этой</button>
+              <button class="link hidden" id="qClear">Убрать завершённые</button>
+            </div></div>
+          <p class="note hidden" id="qNote"></p>
+          <div class="q-list" id="qList"></div>
         </div>
 
         <div class="block hidden" id="liveBlock">
@@ -166,6 +181,21 @@
       <div class="page" id="page-settings">
         <div class="settings" id="settingsForm">
 
+          <section class="set-sec" id="presetSec">
+            <h3>Пресеты</h3>
+            <p class="sec-note">Пресет — весь вид клипа: раскладка, формат, субтитры, длина и число клипов. Нажми на пресет, и его значения станут настройками ниже.</p>
+            <div class="pr-grid" id="prGrid"></div>
+            <div class="pr-acts">
+              <button class="btn gold sm" id="prSave"><i class="ti ti-device-floppy"></i>Сохранить текущие как пресет</button>
+              <button class="btn quiet sm" id="prRandom" title="Случайный вид в разумных пределах; можно отменить"><i class="ti ti-dice-5"></i>Рандом</button>
+              <button class="btn quiet sm" id="prImport"><i class="ti ti-file-import"></i>Импорт</button>
+            </div>
+            <div class="pr-chans" id="prChans">
+              <h4>Пресет для канала <small>нарезка записи этого канала возьмёт его сама</small></h4>
+              <div id="prChanList"></div>
+            </div>
+          </section>
+
           <section class="set-sec">
             <h3>Клипы</h3>
             <div class="row-s"><div><b>Сколько клипов делать</b><small>Можно поменять перед каждой нарезкой</small></div>
@@ -197,9 +227,18 @@
             <h3>Кадр</h3>
             <div class="row-s"><div><b>Раскладка</b><small>«Сама» ищет вебку на кадрах стрима</small></div>
               <div class="select"><select data-k="layout">
-                <option value="auto">Сама</option><option value="facecam">Вебка сверху, игра снизу</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option>
+                <option value="auto">Сама</option><option value="facecam">Вебка + игра</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option><option value="split">Стрим + фоновое видео снизу</option>
               </select></div></div>
+            <div class="row-s"><div><b>Формат</b><small>9:16 для Shorts, TikTok и Reels; 4:5 и 1:1 для ленты</small></div>
+              <div class="select"><select data-k="format"><option value="9:16">9:16 — на весь экран</option><option value="4:5">4:5 — Instagram</option><option value="1:1">1:1 — квадрат</option></select></div></div>
+            <div class="row-s"><div><b>Вебка</b><small>Где она в раскладке «вебка + игра»</small></div>
+              <div class="select"><select data-k="cam_pos"><option value="top">Сверху</option><option value="bottom">Снизу</option></select></div></div>
             <div class="row-s"><div><b>Высота вебки</b><small>Доля экрана в раскладке «вебка + игра»</small></div><div class="slider"><input data-k="cam_share" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></div>
+            <div class="row-s"><div><b>Ширина вебки</b><small>Уже 100% — по бокам размытая копия</small></div><div class="slider"><input data-k="cam_width" data-fmt="pct" type="range" min="0.3" max="1" step="0.01"><output></output></div></div>
+            <div class="row-s"><div><b>Линия между частями</b><small>Толщина разделителя; цвет меняется у клипа в редакторе</small></div><div class="slider"><input data-k="sep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></div>
+            <div class="row-s"><div><b>Фоновое видео</b><small id="splitInfo">Для раскладки «стрим + фоновое видео»: файл или папка (каждый клип возьмёт своё)</small></div>
+              <div class="row-btns"><button class="btn quiet sm" id="splitFile"><i class="ti ti-file"></i>Файл</button><button class="btn quiet sm" id="splitDir"><i class="ti ti-folder"></i>Папка</button><button class="icon-btn hidden" id="splitClear" title="Убрать"><i class="ti ti-x"></i></button></div></div>
+            <div class="row-s"><div><b>Доля стрима</b><small>Сколько экрана сверху занимает стрим в раскладке с фоновым видео</small></div><div class="slider"><input data-k="split_share" data-fmt="pct" type="range" min="0.3" max="0.8" step="0.01"><output></output></div></div>
           </section>
 
           <section class="set-sec">
@@ -220,6 +259,8 @@
               <div class="select"><select data-k="max_height"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option></select></div></div>
             <div class="row-s"><div><b>Монтаж</b><small>На видеокарте в несколько раз быстрее</small></div>
               <div class="select"><select data-k="encoder"><option value="auto">Видеокарта, если есть</option><option value="nvenc">Видеокарта NVIDIA</option><option value="x264">Процессор</option></select></div></div>
+            <div class="row-s"><div><b>Клипов монтировать сразу</b><small>2–3 на видеокарте NVIDIA быстрее; на процессоре лучше 1</small></div>
+              <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="render_workers" type="number" min="1" max="3"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
             <div class="row-s"><div><b>Качество клипов</b><small>Меньше — лучше картинка и тяжелее файл. Обычно 18–24</small></div>
               <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="quality" type="number" min="14" max="32"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
             <div class="row-s"><div><b>Распознавать речь всего стрима</b><small>Точнее выбирает моменты, но дольше в несколько раз</small></div><label class="switch"><input data-k="full_analysis" type="checkbox"><span></span></label></div>
@@ -262,6 +303,7 @@
             <canvas id="pvCanvas" width="540" height="960" class="hidden"></canvas>
             <div class="sp-layer hidden" id="pvSubs"></div>
             <video id="pvSrc" class="hidden" playsinline preload="auto"></video>
+            <video id="pvSplit" class="hidden" playsinline muted loop preload="auto"></video>
             <button class="play-big" id="edPlay"><i class="ti ti-player-play-filled"></i></button>
             <div class="busy hidden" id="edBusy"><div class="ring"></div><span id="edBusyText">Монтирую…</span></div>
           </div>
@@ -312,6 +354,13 @@
               <button data-l="blur"><span class="lay lay-bl"><i></i></span>Размытый фон</button>
               <button data-l="crop"><span class="lay lay-cr"><i></i></span>Обрезка</button>
               <button data-l="full"><span class="lay lay-fu"><i></i></span>Чёрные поля</button>
+              <button data-l="split"><span class="lay lay-sp"><i></i><i></i></span>Видео + фон</button>
+            </div>
+            <div class="look-row">
+              <span>Формат</span>
+              <div class="chips" id="lkFormat"><button class="chip" data-v="9:16">9:16</button><button class="chip" data-v="4:5">4:5</button><button class="chip" data-v="1:1">1:1</button></div>
+              <span class="only-facecam">Вебка</span>
+              <div class="chips only-facecam" id="lkCamPos"><button class="chip" data-v="top">Сверху</button><button class="chip" data-v="bottom">Снизу</button></div>
             </div>
             <div class="frame-wrap" id="frameWrap">
               <img id="frameImg" alt="">
@@ -319,11 +368,23 @@
               <div class="crop-rect hidden" id="cropRect"></div>
             </div>
             <p class="note" id="lookHint"></p>
+            <div class="split-src only-split">
+              <i class="ti ti-movie"></i><span id="lkSplitName">Фон не выбран</span>
+              <button class="btn quiet sm" id="lkSplitPick"><i class="ti ti-file-plus"></i>Другое видео</button>
+            </div>
             <div class="look-sliders">
               <label class="only-facecam"><span>Высота вебки</span><div class="slider"><input id="lkCam" data-fmt="pct" type="range" min="0.2" max="0.55" step="0.01"><output></output></div></label>
+              <label class="only-facecam"><span>Ширина вебки</span><div class="slider"><input id="lkCamW" data-fmt="pct" type="range" min="0.3" max="1" step="0.01"><output></output></div></label>
+              <label class="only-split"><span>Стрим сверху</span><div class="slider"><input id="lkSplit" data-fmt="pct" type="range" min="0.3" max="0.8" step="0.01"><output></output></div></label>
               <label><span>Приближение</span><div class="slider"><input id="lkZoom" data-fmt="x" type="range" min="1" max="2" step="0.05"><output></output></div></label>
               <label class="only-facecam"><span>Сдвиг игры</span><div class="slider"><input id="lkGameX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
               <label class="only-crop"><span>Сдвиг обрезки</span><div class="slider"><input id="lkFaceX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
+              <label class="only-split"><span>Сдвиг стрима</span><div class="slider"><input id="lkSplitX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
+              <label class="only-seams"><span>Линия между</span><div class="slider"><input id="lkSep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></label>
+            </div>
+            <div class="look-row only-seams" id="lkSepColorRow">
+              <span>Цвет линии</span>
+              <div class="swatches" id="lkSepColor"></div>
             </div>
             <div class="look-acts">
               <button class="btn quiet sm" id="lookRemember"><i class="ti ti-bookmark"></i>Запомнить для канала</button>
@@ -351,10 +412,11 @@
   <div class="dlg">
     <h3 id="dlgTitle"></h3>
     <p id="dlgText"></p>
+    <input id="dlgInput" class="dlg-input hidden" type="text" maxlength="60">
     <div class="dlg-acts"><button class="btn quiet" id="dlgCancel">Отмена</button><button class="btn gold" id="dlgOk">OK</button></div>
   </div>
 </div>
-<div class="toast hidden" id="toast"><i class="ti ti-circle-check"></i><span></span></div>
+<div class="toast hidden" id="toast"><i class="ti ti-circle-check"></i><span></span><button class="toast-act hidden" id="toastAct"></button></div>
 <script src="subs.js"></script>
 <script src="app.js"></script>
 </body>

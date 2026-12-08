@@ -161,14 +161,15 @@ SCALE_FX = {  # (start tags, tags at the end) of the spoken word
 }
 
 
-def build(words, clip_start, clip_end, s, layout="blur"):
-    """ASS text for the clip; `words` have stream times, the result is relative to clip_start."""
+def build(words, clip_start, clip_end, s, layout="blur", frame_h=H, auto_y=None):
+    """ASS text for the clip; `words` have stream times, the result is relative to clip_start.
+    frame_h: the picture's height (1920, 1350 or 1080); auto_y: where «auto» puts the text (compose.subtitle_y)."""
     st = resolve(s)
     upper = bool(st["upper"])
     size = int(st["size"])
     font = st["font"] or "Montserrat Black"
-    y = float(st["pos"] or 0) or default_y(layout, float(s.get("cam_share", 0.36)))
-    ypx = int(H * y)
+    y = float(st["pos"] or 0) or auto_y or default_y(layout, float(s.get("cam_share", 0.36)))
+    ypx = int(frame_h * y)
     bord, shad = float(st["outline"]), float(st["shadow"])
     text_c, hl_c, out_c = _col(st["color"]), _col(st["hl"]), _col(st["outline_color"])
     box = st["box"] if st["box"] in BOXES else "none"
@@ -187,7 +188,7 @@ def build(words, clip_start, clip_end, s, layout="blur"):
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
-PlayResY: {H}
+PlayResY: {frame_h}
 WrapStyle: 0
 ScaledBorderAndShadow: yes
 

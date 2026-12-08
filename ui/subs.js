@@ -26,7 +26,6 @@ function lookOf(o) {
   for (const k of SUB_KEYS) v[k] = (o["sub_" + k] !== undefined && o["sub_" + k] !== null && o["sub_" + k] !== "") ? o["sub_" + k] : p[k];
   return v;
 }
-function subDefaultY(layout, camShare) { return layout === "facecam" ? camShare + 0.09 : 0.68; }
 
 function cleanWord(w, upper) {
   let t = String(w).trim().replace(/^[,.;:…"«»]+|[,.;:…"«»]+$/g, "");
@@ -112,7 +111,7 @@ class SubPreview {
       const nxt = gi + 1 < all.length ? all[gi + 1][0].s : this.length;
       return { g, a: Math.max(0, g[0].s), b: Math.min(nxt, g[g.length - 1].e + 0.35, this.length) };
     });
-    this.y = +v.pos || subDefaultY(this.ctx.layout, this.ctx.cam_share);
+    this.y = +v.pos || subDefaultY(this.ctx.layout, this.ctx);
     this.ver = (this.ver || 0) + 1; this.key = ""; this.draw(this.t || 0);
   }
   draw(t) {
@@ -153,8 +152,11 @@ class SubPreview {
   }
 }
 
-// ---------- the frame in its layout, on a canvas (the same geometry as render.video_filter) ----------
+// ---------- the frame in its layout, on a canvas (the same geometry as core/compose.py) ----------
+const FORMAT_H = { "9:16": 1920, "4:5": 1350, "1:1": 1080 };
+function frameH(o) { return FORMAT_H[(o && o.format) || "9:16"] || 1920; }
 function evenPx(v) { return Math.max(2, Math.round(v / 2) * 2); }
+function clampN(v, a, b, d) { v = +v; return Math.min(b, Math.max(a, isNaN(v) || v === 0 && d ? d : v)); }
 function fitRect(x, y, w, h, aspect, W, H) {
   let nw, nh;
   if (w / h > aspect) { nw = h * aspect; nh = h; } else { nw = w; nh = w / aspect; }
@@ -162,46 +164,97 @@ function fitRect(x, y, w, h, aspect, W, H) {
   const nx = Math.min(Math.max(cx - nw / 2, 0), W - nw), ny = Math.min(Math.max(cy - nh / 2, 0), H - nh);
   return [evenPx(nw), evenPx(nh), evenPx(nx), evenPx(ny)];
 }
-// → draw operations [src x,y,w,h → dst x,y,w,h in the 1080x1920 picture]; bg: the blurred background
+function gameCrop(W, H, z, xc, ow, oh) {   // compose._game_crop
+  let gw = H / z * ow / oh, gh = H / z;
+  if (gw > W) { gw = W; gh = W * oh / ow; }
+  return fitRect(xc * W - gw / 2, (H - gh) / 2, gw, gh, ow / oh, W, H);
+}
+// where the subtitles go when the look says «auto» (compose.subtitle_y)
+function subDefaultY(layout, o = {}) {
+  if (layout === "facecam") {
+    const cs = +o.cam_share || 0.36;
+    return o.cam_pos === "bottom" ? 1 - cs - 0.07 : cs + 0.09;
+  }
+  if (layout === "split") return +o.split_share || 0.6;
+  return 0.68;
+}
+// → {OH, ops: [{s: [src x,y,w,h], d: [dst x,y,w,h], blur?, split?}], bg, black, seams} in the 1080 x OH picture
 function layoutOps(layout, W, H, o) {
-  const OW = 1080, OH = 1920, z = Math.max(1, +o.game_zoom || 1);
+  const OW = 1080, OH = frameH(o), z = Math.max(1, +o.game_zoom || 1);
   if (layout === "facecam" && o.facecam) {
     const camH = evenPx(OH * (+o.cam_share || 0.36)), gameH = OH - camH, r = o.facecam;
-    const [cw, ch, cx, cy] = fitRect(r.x * W, r.y * H, r.w * W, r.h * H, OW / camH, W, H);
-    let gw = H / z * OW / gameH, gh = H / z;
-    if (gw > W) { gw = W; gh = W * gameH / OW; }
-    const gx0 = (o.game_x ?? 0.5) * W - gw / 2;
-    const [gw2, gh2, gx, gy] = fitRect(gx0, (H - gh) / 2, gw, gh, OW / gameH, W, H);
-    return { ops: [[cx, cy, cw, ch, 0, 0, OW, camH], [gx, gy, gw2, gh2, 0, camH, OW, gameH]] };
+    const camW = evenPx(OW * clampN(o.cam_width ?? 1, 0.3, 1));
+    const top = o.cam_pos !== "bottom", camY = top ? 0 : gameH, gameY = top ? camH : 0;
+    const [gw, gh, gx, gy] = gameCrop(W, H, z, o.game_x ?? 0.5, OW, gameH);
+    const band = fitRect(r.x * W, r.y * H, r.w * W, r.h * H, OW / camH, W, H);
+    const ops = [{ s: [gx, gy, gw, gh], d: [0, gameY, OW, gameH] }];
+    if (camW >= OW) ops.push({ s: [band[2], band[3], band[0], band[1]], d: [0, camY, OW, camH] });
+    else {
+      const [cw, ch, cx, cy] = fitRect(r.x * W, r.y * H, r.w * W, r.h * H, camW / camH, W, H);
+      ops.push({ s: [band[2], band[3], band[0], band[1]], d: [0, camY, OW, camH], blur: true });
+      ops.push({ s: [cx, cy, cw, ch], d: [(OW - camW) / 2, camY, camW, camH] });
+    }
+    return { OH, ops, seams: [top ? camH : gameH] };
+  }
+  if (layout === "split") {
+    const topH = evenPx(OH * clampN(o.split_share ?? 0.6, 0.3, 0.8)), botH = OH - topH;
+    const [tw, th, tx, ty] = gameCrop(W, H, Math.max(1, +o.split_zoom || 1), o.split_x ?? 0.5, OW, topH);
+    return { OH, ops: [{ s: [tx, ty, tw, th], d: [0, 0, OW, topH] }, { split: true, d: [0, topH, OW, botH] }], seams: [topH] };
   }
   if (layout === "crop") {
     const ch = H / z, cw = ch * OW / OH, cx0 = (o.face_x ?? 0.5) * W - cw / 2;
     const [w2, h2, x, y] = fitRect(cx0, (H - ch) / 2, cw, ch, OW / OH, W, H);
-    return { ops: [[x, y, w2, h2, 0, 0, OW, OH]] };
+    return { OH, ops: [{ s: [x, y, w2, h2], d: [0, 0, OW, OH] }], seams: [] };
   }
   if (layout === "full") {
     const s = Math.min(OW / W, OH / H), dw = W * s, dh = H * s;
-    return { ops: [[0, 0, W, H, (OW - dw) / 2, (OH - dh) / 2, dw, dh]], black: true };
+    return { OH, ops: [{ s: [0, 0, W, H], d: [(OW - dw) / 2, (OH - dh) / 2, dw, dh] }], black: true, seams: [] };
   }
   // blur: the whole picture in the middle over a blurred, darker copy
   const fw = evenPx(OW * z), fh = fw * H / W;
-  const fg = z > 1 ? [(W - W * OW / fw) / 2, 0, W * OW / fw, H, 0, (OH - fh) / 2, OW, fh] : [0, 0, W, H, (OW - fw) / 2, (OH - fh) / 2, fw, fh];
+  const fg = z > 1 ? { s: [(W - W * OW / fw) / 2, 0, W * OW / fw, H], d: [0, (OH - fh) / 2, OW, fh] }
+                   : { s: [0, 0, W, H], d: [(OW - fw) / 2, (OH - fh) / 2, fw, fh] };
   const a = OW / OH;
   const bg = W / H > a ? [(W - H * a) / 2, 0, H * a, H] : [0, (H - W / a) / 2, W, W / a];
-  return { ops: [fg], bg };
+  return { OH, ops: [fg], bg, seams: [] };
 }
-function drawLayout(canvas, src, layout, o) {
+// the picture on the canvas; split: the background <video> of the split layout (or null)
+function drawLayout(canvas, src, layout, o, split) {
+  const OH = frameH(o);
+  const want = Math.round(canvas.width * OH / 1080);
+  if (canvas.height !== want) canvas.height = want;
   const ctx = canvas.getContext("2d"), k = canvas.width / 1080;
   const W = src.videoWidth || src.naturalWidth, H = src.videoHeight || src.naturalHeight;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!W || !H) return;
-  const { ops, bg } = layoutOps(layout, W, H, o);
-  if (bg) {
+  const L = layoutOps(layout, W, H, o);
+  if (L.bg) {
     ctx.save(); ctx.filter = `blur(${Math.round(36 * k)}px) brightness(0.86) saturate(1.2)`;
-    ctx.drawImage(src, bg[0], bg[1], bg[2], bg[3], -40 * k, -40 * k, canvas.width + 80 * k, canvas.height + 80 * k);
+    ctx.drawImage(src, L.bg[0], L.bg[1], L.bg[2], L.bg[3], -40 * k, -40 * k, canvas.width + 80 * k, canvas.height + 80 * k);
     ctx.restore();
   }
-  for (const [sx, sy, sw, sh, dx, dy, dw, dh] of ops) ctx.drawImage(src, sx, sy, sw, sh, dx * k, dy * k, dw * k, dh * k);
+  for (const op of L.ops) {
+    const [dx, dy, dw, dh] = op.d.map((v) => v * k);
+    if (op.split) {
+      const sw = split && split.videoWidth, sh = split && split.videoHeight;
+      if (!sw || !sh) { ctx.fillStyle = "#15181E"; ctx.fillRect(dx, dy, dw, dh); continue; }
+      const s = Math.max(dw / sw, dh / sh), cw = dw / s, ch = dh / s;   // cover, centred
+      ctx.drawImage(split, (sw - cw) / 2, (sh - ch) / 2, cw, ch, dx, dy, dw, dh);
+      continue;
+    }
+    const [sx, sy, sw, sh] = op.s;
+    if (op.blur) {
+      ctx.save(); ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
+      ctx.filter = `blur(${Math.round(34 * k)}px) brightness(0.86)`;
+      ctx.drawImage(src, sx, sy, sw, sh, dx - 20 * k, dy - 20 * k, dw + 40 * k, dh + 40 * k);
+      ctx.restore();
+    } else ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+  const t = +o.sep || 0;
+  if (t > 0) {
+    ctx.fillStyle = o.sep_color || "#FFFFFF";
+    for (const y of L.seams) ctx.fillRect(0, Math.max(0, y - Math.floor(t / 2)) * k, canvas.width, t * k);
+  }
 }
 
 // ---------- the designer ----------

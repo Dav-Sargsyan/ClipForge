@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import paths, projects, render, settings as cfg, subtitles, update  # noqa: E402
+from core import compose, jobs, paths, presets, projects, render, settings as cfg, subtitles, update  # noqa: E402
 from core.log import log, log_exc  # noqa: E402
 
 APP_VERSION = paths.version()
@@ -214,13 +214,16 @@ def start_media_server(get_roots, api=None):
 
 LITE = ("id", "n", "title", "score", "peak", "start", "end", "seg_start", "seg_end", "layout", "signals", "file",
         "rendered")
-FULL = LITE + ("facecam", "face_x", "game_x", "cam_share", "game_zoom", "subs", "words")
+FULL = LITE + tuple(k for k in compose.LOOK_KEYS if k != "layout") + ("subs", "words")
 
 
 class Api:
     def __init__(self):
         self._s = cfg.load()
         self._run = None              # Worker of the current run
+        self._run_qid = None          # its item in the queue
+        self._queue = jobs.Queue()
+        self._extra_roots = set()     # more folders the media server may serve (split backgrounds of clips)
         self._run_clips = (None, 0, [])  # (project dir, project.json mtime, clip views): cache for state()
         self._edits = {}              # "folder|clip id" → {"running", "queued", "progress", "error", "clip"}
         self._edit_queue = queue.Queue()
@@ -230,13 +233,30 @@ class Api:
         self._hw ={"gpu": "", "nvenc": None}
         threading.Thread(target=self._detect_hw, daemon=True).start()
         threading.Thread(target=self._edit_loop, daemon=True).start()
+        threading.Thread(target=self._queue_loop, daemon=True).start()
         self._upd = update.Updater(APP_VERSION)
         if self._s.get("auto_update", True):
             threading.Thread(target=lambda: (time.sleep(4), self._upd.check()), daemon=True).start()
 
     # helpers
     def _roots(self):
-        return [cfg.output_dir(self._s), str(paths.DATA), str(paths.FONTS)]
+        roots = [cfg.output_dir(self._s), str(paths.DATA), str(paths.FONTS)]
+        sv = Path(self._s.get("split_video") or "")
+        if str(sv) not in ("", "."):
+            roots.append(str(sv if sv.is_dir() else sv.parent))
+        return roots + sorted(self._extra_roots)
+
+    def _look(self, c=None):
+        """The look of a clip (or of new clips) the page needs to draw the frame like ffmpeg does."""
+        o = compose.options(c or {}, self._s)
+        layout = compose.layout_of(c or {}, o) if c else (o.get("layout") or "auto")
+        look = {k: o.get(k) for k in compose.LOOK_KEYS if k not in ("facecam", "split_file")}
+        look["layout"] = layout
+        src = compose.split_source(c or {}, o) if layout == "split" or not c else None
+        if src:
+            self._extra_roots.add(str(Path(src).parent))   # a clip keeps its background when the setting changes
+        look["split_url"] = media_url(src) if src else ""
+        return look
 
     def _detect_hw(self):
         try:
@@ -255,6 +275,7 @@ class Api:
         v.update(url=media_url(c.get("file")), thumb=media_url(c.get("thumb")))
         if full:
             v["seg_url"] = media_url(c.get("seg_file"))
+            v["look"] = self._look(c)   # the clip's look resolved over the settings: what the preview draws
         return v
 
     def _project_view(self, proj):
@@ -267,7 +288,8 @@ class Api:
         fonts = [dict(f, url=media_url(f["file"]) if f["file"] else "") for f in subtitles.fonts_info()]
         return {"settings": self._s, "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
                 "presets": subtitles.PRESETS, "effects": subtitles.EFFECTS, "anims": subtitles.ANIMS,
-                "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION}
+                "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION,
+                "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()}}
 
     def sample_still(self):
         """A frame of the latest clip in its layout (no subtitles), for the subtitle preview in the settings."""
@@ -283,8 +305,7 @@ class Api:
                 if not out.exists() or not mark.exists() or mark.read_text(encoding="utf-8") != key:
                     render.still(c, self._s, (c["start"] + c["end"]) / 2 - c["seg_start"], out)
                     mark.write_text(key, encoding="utf-8")
-                return {"url": media_url(out), "layout": c.get("layout") or "blur",
-                        "cam_share": c.get("cam_share") or self._s.get("cam_share", 0.36)}
+                return {"url": media_url(out), **self._look(c)}
         except Exception:
             log_exc("sample still")
         return None
@@ -323,6 +344,97 @@ class Api:
         cfg.save(self._s)
         return self._s
 
+    # presets (core/presets.py)
+    def presets(self):
+        return {"list": presets.list_all(), "current": self._s.get("preset", ""), "channels": self._channels()}
+
+    def _channels(self):
+        """Channels known from the settings and the made clips: {"twitch:name": {"name", "kind", "preset"}}."""
+        out = {}
+        for key, v in (self._s.get("channels") or {}).items():
+            kind, _, name = key.partition(":")
+            out[key] = {"name": name, "kind": kind, "preset": (v or {}).get("preset", "")}
+        for pr in projects.list_projects(self._s):
+            if pr.get("channel"):
+                key = f"{pr['kind']}:{pr['channel']}"
+                out.setdefault(key, {"name": pr["channel"], "kind": pr["kind"], "preset": ""})
+        return out
+
+    def preset_apply(self, pid):
+        """Take a preset's values into the settings. Returns the old values (for «undo») and the settings."""
+        p = presets.get(pid)
+        if not p:
+            return {"error": "Пресет не найден"}
+        before = dict(presets.capture(self._s), preset=self._s.get("preset", ""))
+        self._s = presets.apply(self._s, pid)
+        cfg.save(self._s)
+        return {"settings": self._s, "before": before}
+
+    def preset_random(self):
+        before = dict(presets.capture(self._s), preset=self._s.get("preset", ""))
+        self._s.update(presets.random_values(self._s), preset="")
+        cfg.save(self._s)
+        return {"settings": self._s, "before": before}
+
+    def preset_restore(self, values):
+        """Undo of apply / random: put the values back."""
+        pid = (values or {}).get("preset", "")
+        self._s.update(presets.clean(values), preset=pid)
+        cfg.save(self._s)
+        return self._s
+
+    def preset_save(self, name, pid=None):
+        """The current settings as a preset: a new one, or over one of your own."""
+        pid = presets.save(name, presets.capture(self._s), pid or None)
+        self._s["preset"] = pid
+        cfg.save(self._s)
+        return self.presets()
+
+    def preset_duplicate(self, pid):
+        presets.duplicate(pid)
+        return self.presets()
+
+    def preset_rename(self, pid, name):
+        presets.rename(pid, name)
+        return self.presets()
+
+    def preset_delete(self, pid):
+        presets.delete(pid)
+        for key, v in list((self._s.get("channels") or {}).items()):
+            if (v or {}).get("preset") == pid:
+                presets.bind(self._s, key, "")
+        if self._s.get("preset") == pid:
+            self._s["preset"] = ""
+        cfg.save(self._s)
+        return self.presets()
+
+    def preset_export(self, pid):
+        import webview
+        p = presets.get(pid)
+        if not p or self._window is None:
+            return ""
+        name = projects.safe_name(p["name"], 50) + presets.EXT
+        res = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name,
+                                              file_types=("Пресет ClipForge (*.cfpreset)",))
+        dest = res[0] if isinstance(res, (list, tuple)) and res else res
+        return presets.export(pid, dest) if dest else ""
+
+    def preset_import(self):
+        import webview
+        src = self._dialog(webview.FileDialog.OPEN, ("Пресет ClipForge (*.cfpreset;*.json)", "Все файлы (*.*)"))
+        if not src:
+            return None
+        try:
+            pid = presets.import_file(src)
+        except (OSError, ValueError) as e:
+            return {"error": str(e) or "Не получилось прочитать файл"}
+        return dict(self.presets(), imported=pid)
+
+    def preset_bind(self, channel_key, pid):
+        presets.bind(self._s, channel_key, pid or "")
+        cfg.save(self._s)
+        return self.presets()
+
     # dialogs
     def _dialog(self, kind, types=()):
         if self._window is None:
@@ -345,24 +457,124 @@ class Api:
         import webview
         return self._dialog(webview.FileDialog.FOLDER)
 
-    # the run
+    def pick_split_video(self, folder=False):
+        """The background video of the «video + background» layout: one file, or a folder of them."""
+        import webview
+        if folder:
+            return self._dialog(webview.FileDialog.FOLDER)
+        return self._dialog(webview.FileDialog.OPEN, ("Видео (*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v)",
+                                                      "Все файлы (*.*)"))
+
+    def split_url(self, path=None):
+        """A playable link to the split background (a folder → its first video), for the preview."""
+        o = dict(self._s, split_video=path if path is not None else self._s.get("split_video", ""))
+        src = compose.split_source({}, o)
+        if not src:
+            return ""
+        self._extra_roots.add(str(Path(src).parent))
+        return media_url(src)
+
+    # the run and the queue (core/jobs.py): one run at a time, the next starts when it ends
     def start(self, text, opts=None):
-        if self._run and self._run.alive():
-            return {"error": "Уже идёт нарезка"}
-        if self._run:
-            self._run.cleanup()
-        opts = opts or {}
-        rng = [float(opts.get("from") or 0), float(opts["to"])] if opts.get("to") else None
-        self._run = Worker("run", {"text": text, "settings": self._s, "chat": opts.get("chat") or "",
-                                   "clips": opts.get("clips"), "range": rng})
-        self._run_clips = (None, 0, [])
-        log(f"run started: {text}")
-        return {"ok": True}
+        """Add a run to the queue; it starts at once when nothing else is running."""
+        opts = dict(opts or {})
+        item = self._queue.add(text, opts)
+        log(f"queued: {text}")
+        busy = self._run is not None and self._run.alive()
+        if not busy:
+            self._queue.paused = False
+            self._pump()
+        return {"ok": True, "queued": busy, "id": item["id"]}
+
+    def _pump(self):
+        """Start the next item of the queue if nothing runs."""
+        with self._queue.lock:
+            if (self._run and self._run.alive()) or self._queue.paused:
+                return
+            item = self._queue.next()
+            if not item:
+                return
+            if self._run:
+                self._run.cleanup()
+            o = item["opts"]
+            rng = [float(o.get("from") or 0), float(o["to"])] if o.get("to") else None
+            self._run = Worker("run", {"text": item["text"], "settings": self._s, "chat": o.get("chat") or "",
+                                       "clips": o.get("clips"), "range": rng, "preset": o.get("preset") or "",
+                                       "checkpoint": str(self._queue.checkpoint(item["id"]))})
+            self._run_qid = item["id"]
+            self._run_clips = (None, 0, [])
+            self._queue.update(item["id"], state="running", error="")
+            log(f"run started: {item['text']}")
+
+    def _queue_loop(self):
+        """Note how a run ended in its queue item; after a pause the next one starts."""
+        while True:
+            time.sleep(1)
+            try:
+                run, qid = self._run, self._run_qid
+                if run and qid and not run.alive():
+                    item = self._queue.get(qid)
+                    if item and item["state"] == "running":
+                        st = run.state() or {}
+                        err = st.get("error") or ""
+                        state = "done" if not err else ("stopped" if err == "Остановлено" else "error")
+                        clips = 0
+                        if st.get("project"):
+                            proj = read_json(Path(st["project"]) / "project.json") or {}
+                            clips = sum(1 for c in proj.get("clips", []) if c.get("file"))
+                        self._queue.update(qid, state=state, error=err if state == "error" else "",
+                                           title=st.get("title") or item.get("title", ""),
+                                           project=st.get("project"), clips=clips)
+                        self._finished_at = time.time()
+                        if state == "stopped":
+                            self._queue.paused = True   # «stop» stops the queue too, not only this run
+                        log(f"run {state}: {item['text']}")
+                    elif time.time() - getattr(self, "_finished_at", 0) > 3:
+                        self._pump()   # 3 s later: the page has seen how the last one ended
+                elif run and qid and run.alive():
+                    st = run.state() or {}
+                    item = self._queue.get(qid)
+                    if item and st.get("title") and item.get("title") != st["title"]:
+                        self._queue.update(qid, title=st["title"])
+                elif not run:
+                    self._pump()
+            except Exception:
+                log_exc("queue loop")
 
     def stop(self):
         if self._run and self._run.alive():
             self._run.cancel()
         return True
+
+    def queue(self):
+        return self._queue.view()
+
+    def queue_remove(self, qid):
+        self._queue.remove(qid)
+        return self._queue.view()
+
+    def queue_retry(self, qid):
+        self._queue.retry(qid)
+        self._queue.paused = False
+        return self._queue.view()
+
+    def queue_move(self, qid, delta):
+        self._queue.move(qid, int(delta))
+        return self._queue.view()
+
+    def queue_resume(self):
+        self._queue.paused = False
+        self._pump()
+        return self._queue.view()
+
+    def queue_pause(self):
+        """Don't start the next item when the current one ends."""
+        self._queue.paused = True
+        return self._queue.view()
+
+    def queue_clear(self):
+        self._queue.clear_finished()
+        return self._queue.view()
 
     def state(self):
         if not self._run:
@@ -370,6 +582,8 @@ class Api:
         st = self._run.state() or {"running": True, "stage": "", "label": "Запускаю…", "progress": 0,
                                    "detail": "загружаю нейросети", "error": "", "project": None}
         st["stages"] = [[k, label, share] for k, label, share in projects.STAGES]
+        st["qid"] = self._run_qid
+        st["queue"] = self._queue.view()
         st["elapsed"] = time.time() - self._run.started
         pdir = st.get("project")
         if pdir:
@@ -466,10 +680,13 @@ class Api:
         """Use this clip's layout for the whole channel from now on (and optionally for every clip here)."""
         proj = projects.load_project(folder)
         c = next(c for c in proj["clips"] if c["id"] == clip_id)
-        look = {k: c.get(k) for k in ("layout", "facecam", "face_x", "cam_share", "game_zoom", "game_x")}
+        look = {k: c.get(k) for k in compose.CHANNEL_KEYS if c.get(k) is not None}
         src = proj["source"]
         if src.get("channel"):
-            self._s.setdefault("channels", {})[f"{src['kind']}:{src['channel']}"] = look
+            chans = self._s.setdefault("channels", {})
+            key = f"{src['kind']}:{src['channel']}"
+            keep = {k: v for k, v in (chans.get(key) or {}).items() if k == "preset"}
+            chans[key] = {**look, **keep}
             cfg.save(self._s)
         if apply_all:
             for o in proj["clips"]:
@@ -601,6 +818,11 @@ def main():
         except OSError:
             pass
     api = Api()
+    try:
+        if presets.migrate(api._s):
+            log("presets: the old look saved as «Мой стиль»")
+    except Exception:
+        log_exc("presets migrate")
     paths.add_tools_to_path(api._s)
     if "--web" in sys.argv:   # the interface in a browser: http://127.0.0.1:<port>/
         start_media_server(api._roots, api)

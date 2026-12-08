@@ -2,14 +2,17 @@
 
 Everything about a run is kept in <output>/<date title>/project.json, so clips can be edited and
 re-rendered later (the downloaded pieces have a margin around each clip for moving its edges)."""
+import json
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
-from . import audio, chat, events, facecam, paths, render, scoring, settings as cfg, sources, transcribe
+from . import (audio, chat, compose, events, facecam, paths, presets, render, scoring, settings as cfg, sources,
+               transcribe)
 from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
 from .log import log, log_exc
 from .sources import Cancelled
@@ -19,8 +22,13 @@ MARGIN = 15.0   # seconds of extra video kept before/after each clip for the edi
 
 
 class Job:
-    def __init__(self, text, s, chat_file=None, clips=None, range_=None):
+    def __init__(self, text, s, chat_file=None, clips=None, range_=None, preset=None, checkpoint=None):
         self.text, self.s, self.chat_file = text, s, chat_file
+        self.preset = preset                   # a preset chosen for this run; None = the channel's, if any
+        # a file where the run notes what is done (chosen moments, the project folder), so that a run stopped
+        # or interrupted by closing the program continues from there instead of starting over
+        self.ck_file = Path(checkpoint) if checkpoint else None
+        self.ck = {}
         self.want = int(clips or s["clips"])
         self.range = range_                    # optional (from, to) seconds of the source to look in
         self.cancel = threading.Event()
@@ -51,6 +59,29 @@ class Job:
         if self.cancel.is_set():
             raise Cancelled()
 
+    # --- checkpoints ---
+    def _ck_load(self, src):
+        if not self.ck_file:
+            return
+        try:
+            ck = json.loads(self.ck_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if ck.get("source") == src.get("id") and ck.get("text") == self.text:
+            self.ck = ck
+            log(f"checkpoint: continuing ({', '.join(k for k in ck if k not in ('source', 'text'))})")
+
+    def _ck_save(self, **kw):
+        if not self.ck_file:
+            return
+        self.ck.update(kw)
+        try:
+            tmp = self.ck_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.ck, ensure_ascii=False, default=float), encoding="utf-8")
+            tmp.replace(self.ck_file)
+        except OSError:
+            log_exc("checkpoint")
+
     # --- the run ---
     def run(self):
         try:
@@ -71,6 +102,12 @@ class Job:
         self.stage("resolve")
         src = sources.resolve(self.text, s)
         log(f"source: {src}")
+        pid = self.preset or (presets.for_channel(s, f"{src['kind']}:{src['channel']}") if src.get("channel") else None)
+        if pid:
+            s = self.s = presets.apply(s, pid)
+            log(f"preset: {pid}")
+        self._ck_load(src)
+        self.ck.update(source=src.get("id"), text=self.text)
         self.state.update(title=src["title"], kind=src["kind"], channel=src.get("channel", ""),
                           duration=src["duration"])
         if src["duration"] < 20:
@@ -109,47 +146,63 @@ class Job:
             score[b:] = -1e9
 
         self.stage("speech")
-        n_cand = min(45, max(self.want * 3, self.want + 4))
-        peaks = scoring.candidates(score, duration, s, n_cand)
-        log(f"candidates: {peaks}")
-        if not peaks:
-            raise RuntimeError("Не нашёл ярких моментов: попробуй снизить «мин. длину» или убрать ограничения")
-        lang = s.get("language") or None
-        cands = []
-        for i, t in enumerate(peaks):
-            self.check()
-            self.part(i / len(peaks), f"момент {i + 1} из {len(peaks)}")
-            a = max(0.0, t - s["max_len"] - 3)
-            b = min(duration, t + s["max_len"] * 0.7)
-            ws = transcribe.words(audio.piece(pcm, a, b), a, lang, s)
-            start, end = scoring.boundaries(ws, t, s, duration)
-            base = float(np.mean(score[int(start):int(end) + 1])) * 0.5 + float(score[t])
-            wsc = scoring.word_score(ws, max(start, t - 12), min(end, t + 8))
-            cands.append({"peak": t, "start": start, "end": end, "words": ws, "words_range": [a, b],
-                          "score": round(base + s["w_words"] * wsc, 3), "title": scoring.title(ws, start, end, t),
-                          "signals": {k: round(float(v[t]), 2) for k, v in f.items()}})
-        cands.sort(key=lambda c: -c["score"])
-        chosen = []
-        for c in cands:
-            if all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in chosen):
-                chosen.append(c)
-            if len(chosen) >= self.want:
-                break
-        log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
+        if self.ck.get("chosen"):
+            chosen = self.ck["chosen"]
+            log(f"chosen (from the checkpoint): {len(chosen)}")
+        else:
+            n_cand = min(45, max(self.want * 3, self.want + 4))
+            peaks = scoring.candidates(score, duration, s, n_cand)
+            log(f"candidates: {peaks}")
+            if not peaks:
+                raise RuntimeError("Не нашёл ярких моментов: попробуй снизить «мин. длину» или убрать ограничения")
+            lang = s.get("language") or None
+            cands = []
+            for i, t in enumerate(peaks):
+                self.check()
+                self.part(i / len(peaks), f"момент {i + 1} из {len(peaks)}")
+                a = max(0.0, t - s["max_len"] - 3)
+                b = min(duration, t + s["max_len"] * 0.7)
+                ws = transcribe.words(audio.piece(pcm, a, b), a, lang, s)
+                start, end = scoring.boundaries(ws, t, s, duration)
+                base = float(np.mean(score[int(start):int(end) + 1])) * 0.5 + float(score[t])
+                wsc = scoring.word_score(ws, max(start, t - 12), min(end, t + 8))
+                cands.append({"peak": t, "start": start, "end": end, "words": ws, "words_range": [a, b],
+                              "score": round(base + s["w_words"] * wsc, 3), "title": scoring.title(ws, start, end, t),
+                              "signals": {k: round(float(v[t]), 2) for k, v in f.items()}})
+            cands.sort(key=lambda c: -c["score"])
+            chosen = []
+            for c in cands:
+                if all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in chosen):
+                    chosen.append(c)
+                if len(chosen) >= self.want:
+                    break
+            log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
+
+        self._ck_save(chosen=chosen)
 
         # the project folder
-        out_root = Path(cfg.output_dir(s))
-        pdir = out_root / safe_name(time.strftime("%Y-%m-%d %H-%M ") + src["title"], 80)
-        (pdir / "_src").mkdir(parents=True, exist_ok=True)
-        proj = {"dir": str(pdir), "source": src, "created": time.time(), "work": str(work), "clips": [],
-                "duration": duration}
-        if chat_total is not None:
-            proj["chat_file"] = str(self.chat_file)
+        old = self.ck.get("project")
+        if old and (Path(old) / "project.json").exists():
+            pdir, proj = Path(old), load_project(old)
+            self.state["project"] = str(pdir)
+        else:
+            out_root = Path(cfg.output_dir(s))
+            pdir = out_root / safe_name(time.strftime("%Y-%m-%d %H-%M ") + src["title"], 80)
+            (pdir / "_src").mkdir(parents=True, exist_ok=True)
+            proj = {"dir": str(pdir), "source": src, "created": time.time(), "work": str(work), "clips": [],
+                    "preset": pid, "duration": duration}
+            if chat_total is not None:
+                proj["chat_file"] = str(self.chat_file)
+            save_project(proj)
+            self._ck_save(project=str(pdir))
 
         self.stage("video")
+        have = {c["n"] for c in proj["clips"] if Path(c.get("seg_file", "")).exists()}
         for i, c in enumerate(chosen):
             self.check()
             n = i + 1
+            if n in have:
+                continue   # downloaded before the interruption
             seg = pdir / "_src" / f"clip{n:02d}.mp4"
             a, b = max(0.0, c["start"] - MARGIN), min(duration, c["end"] + MARGIN)
             sub = lambda p, sp=None, i=i: self.part((i + p) / len(chosen), f"клип {i + 1} из {len(chosen)}"
@@ -162,13 +215,18 @@ class Job:
                 real = a
             c.update(n=n, id=f"c{n:02d}", seg_file=str(seg), seg_start=round(real, 3),
                      seg_end=round(real + len(seg_audio) / audio.SR, 3))
-            proj["clips"].append(c)
+            proj["clips"] = [o for o in proj["clips"] if o["n"] != n] + [c]
+            proj["clips"].sort(key=lambda o: o["n"])
             save_project(proj)
 
         self.stage("layout")
         key = f"{src['kind']}:{src['channel']}" if src.get("channel") else None
-        remembered = s.get("channels", {}).get(key) if key else None
-        if s.get("layout") not in (None, "", "auto"):
+        remembered = (s.get("channels") or {}).get(key) if key else None
+        if remembered and not remembered.get("layout"):
+            remembered = None   # only a preset is bound to the channel, no frame remembered
+        if proj.get("look"):
+            look = proj["look"]   # found before the interruption
+        elif s.get("layout") not in (None, "", "auto"):
             look = {"layout": s["layout"], "facecam": s.get("facecam"), "face_x": 0.5}
             if look["layout"] == "facecam" and not look["facecam"]:
                 look = dict(facecam.detect(self._frames(proj)), layout="facecam")
@@ -180,21 +238,72 @@ class Job:
         proj["look"] = look
         for c in proj["clips"]:
             c.update(layout=look["layout"], facecam=look.get("facecam"), face_x=look.get("face_x", 0.5))
+            # the rest of a remembered look (camera below, separator, format...) as the clip's own
+            c.update({k: v for k, v in look.items() if k in compose.CHANNEL_KEYS and v is not None})
         save_project(proj)
 
         self.stage("render")
         self.state["project"] = str(pdir)
-        for i, c in enumerate(proj["clips"]):
+        self._render_all(proj, pdir, s)
+        log(f"done: {pdir}")
+
+    def _render_all(self, proj, pdir, s):
+        """Render the clips not rendered yet, render_workers at a time (NVENC takes 2-3 encodes at once)."""
+        todo = [c for c in proj["clips"] if not (c.get("file") and Path(c["file"]).exists() and c.get("rendered"))]
+        total = len(proj["clips"])
+        done0 = total - len(todo)
+        prog, lock = {}, threading.Lock()
+        failed = []
+
+        def show():
+            p = (done0 + sum(prog.values())) / max(1, total)
+            finished = done0 + sum(1 for v in prog.values() if v >= 1)
+            self.part(p, f"готово {finished} из {total}")
+
+        def one(c):
+            if failed:
+                return
             self.check()
             out = pdir / f"{c['n']:02d} {safe_name(c['title'], 50) if c['title'] else 'клип'}.mp4"
-            render.render(c, s, out, lambda p, i=i: self.part((i + p) / len(proj["clips"]),
-                                                                f"клип {i + 1} из {len(proj['clips'])}"),
-                          self.cancel)
-            c["file"] = str(out)
-            c["thumb"] = str(out.with_suffix(".jpg"))
-            c["rendered"] = time.time()
-            save_project(proj)
-        log(f"done: {pdir}")
+
+            def progress(p):
+                with lock:
+                    prog[c["n"]] = min(p, 0.999)
+                    show()
+            try:
+                render.render(c, s, out, progress, self.cancel)
+            except BaseException as e:
+                failed.append(e)
+                if not isinstance(e, Cancelled):
+                    self.cancel.set()   # one clip failed: the others stop, the error is reported
+                raise
+            with lock:
+                c["file"] = str(out)
+                c["thumb"] = str(out.with_suffix(".jpg"))
+                c["rendered"] = time.time()
+                prog[c["n"]] = 1.0
+                save_project(proj)
+                show()
+
+        workers = max(1, min(3, int(s.get("render_workers") or 1)))
+        if workers > 1:
+            # what a render adds to its clip (the split background) is added now, one by one: project.json is
+            # written from other threads while clips render
+            for c in todo:
+                render.prepare(c, s)
+        if workers == 1:
+            for c in todo:
+                one(c)
+            return
+        with ThreadPoolExecutor(workers) as ex:
+            futures = [ex.submit(one, c) for c in todo]
+            for f in futures:
+                try:
+                    f.result()
+                except BaseException:
+                    pass
+        if failed:
+            raise next((e for e in failed if not isinstance(e, Cancelled)), failed[0])
 
     def _frames(self, proj):
         out = []
@@ -208,7 +317,9 @@ class Job:
 
 def rerender(proj, clip_id, changes, s, progress=None):
     c = next(c for c in proj["clips"] if c["id"] == clip_id)
-    for k in ("start", "end", "layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "title", "subs"):
+    if changes.get("split_file") and changes["split_file"] != c.get("split_file"):
+        c.pop("split_offset", None)   # another background video: a new start point inside it
+    for k in ("start", "end", "title", "subs", *compose.LOOK_KEYS):
         if k in changes:
             c[k] = changes[k]
     c["start"] = max(c["seg_start"], float(c["start"]))

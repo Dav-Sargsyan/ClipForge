@@ -24,10 +24,19 @@ DEFAULTS = {
     "w_chat": 1.5,               # chat activity (if a chat file is given)
     "w_words": 1.0,              # emotional words in the speech
     # look
-    "layout": "auto",            # auto | facecam | blur | crop | full
+    "layout": "auto",            # auto | facecam | blur | crop | full | split (see compose.LAYOUTS)
+    "format": "9:16",            # 9:16 | 4:5 | 1:1 (see compose.FORMATS)
     "facecam": None,             # {"x","y","w","h"} normalized, None = find automatically
     "cam_share": 0.36,           # facecam layout: part of the height for the camera
+    "cam_pos": "top",            # facecam layout: the camera above or below the game
+    "cam_width": 1.0,            # facecam layout: <1 = a narrower camera over a blurred band
     "game_zoom": 1.0,            # facecam/crop layouts: >1 zooms the gameplay in
+    "sep": 0,                    # a line between the parts of the frame, px (0 = none)
+    "sep_color": "#FFFFFF",
+    "split_video": "",           # split layout: a video file, or a folder to pick one per clip
+    "split_share": 0.6,          # split layout: part of the height for the stream
+    "split_zoom": 1.0,           # split layout: >1 zooms the stream in
+    "split_x": 0.5,              # split layout: which part of the stream to keep, 0..1
     "subtitles": True,
     # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
     "sub_style": "pop",
@@ -49,10 +58,12 @@ DEFAULTS = {
     "max_height": 1080,          # source quality to download
     "encoder": "auto",           # auto | nvenc | x264
     "auto_update": True,         # look for a new version on start
+    "render_workers": 1,         # clips rendered at once (NVENC: up to 3)
     "quality": 21,               # lower = better (CQ/CRF)
     "full_analysis": False,      # transcribe the whole stream, not only candidate moments (slow)
     "ffmpeg_dir": "",
     "models_dir": "",
+    "preset": "",                # the preset the look was last taken from (core/presets.py)
     "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
 }
 

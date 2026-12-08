@@ -48,20 +48,29 @@ function kindOf(text) {
 }
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-function toast(text, icon = "ti-circle-check", ms = 2800) {
-  const t = $("toast");
+// action: {label, fn} — a button in the toast (e.g. «Отменить»)
+function toast(text, icon = "ti-circle-check", ms = 2800, action = null) {
+  const t = $("toast"), b = $("toastAct");
   t.querySelector("span").textContent = text;
+  b.classList.toggle("hidden", !action);
+  if (action) { b.textContent = action.label; b.onclick = () => { t.classList.add("hidden"); action.fn(); }; ms = Math.max(ms, 6000); }
   t.querySelector(".ti").className = "ti " + icon;
   t.classList.remove("hidden"); t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), ms);
 }
-function ask(title, text, okLabel = "OK", danger = false) {
+// input: a starting text → the dialog asks for a line of text and resolves with it (or false)
+function ask(title, text, okLabel = "OK", danger = false, input = null) {
   return new Promise((resolve) => {
     $("dlgTitle").textContent = title; $("dlgText").textContent = text;
-    const ok = $("dlgOk"), cancel = $("dlgCancel"), d = $("dialog");
+    const ok = $("dlgOk"), cancel = $("dlgCancel"), d = $("dialog"), inp = $("dlgInput");
     ok.textContent = okLabel; ok.classList.toggle("danger", danger);
-    d.classList.remove("hidden"); ok.focus();
-    const done = (v) => { d.classList.add("hidden"); ok.onclick = cancel.onclick = d.onclick = null; document.removeEventListener("keydown", key, true); resolve(v); };
+    inp.classList.toggle("hidden", input === null);
+    d.classList.remove("hidden");
+    if (input !== null) { inp.value = input; inp.focus(); inp.select(); } else ok.focus();
+    const done = (v) => {
+      d.classList.add("hidden"); ok.onclick = cancel.onclick = d.onclick = null; document.removeEventListener("keydown", key, true);
+      resolve(v && input !== null ? (inp.value.trim() || false) : v);
+    };
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } if (e.key === "Enter") { e.stopPropagation(); done(true); } };
     ok.onclick = () => done(true); cancel.onclick = () => done(false);
     d.onclick = (e) => { if (e.target === d) done(false); };
@@ -81,6 +90,7 @@ function rangeText(r, v) {
     case "pct": return Math.round(v * 100) + "%";
     case "x": return "×" + v.toFixed(2).replace(/0$/, "");
     case "pos": return v ? Math.round(v * 100) + "%" : "авто";
+    case "px": return v ? v + " px" : "нет";
     case "shift": {
       const d = Math.round((v - 0.5) * 200);
       return d === 0 ? "центр" : (d < 0 ? "← " : "→ ") + Math.abs(d) + "%";
@@ -151,6 +161,7 @@ window.addEventListener("pywebviewready", async () => {
   $("optClips").value = S.clips;
   setupWindow();
   fillSettings();
+  loadPresets();
   showOutput();
   loadRecent();
   refreshCount();
@@ -165,7 +176,7 @@ window.addEventListener("pywebviewready", async () => {
   $("appVer").textContent = INIT.version;
   pollUpdate(); setTimeout(pollUpdate, 7000);   // the window checks GitHub 4 s after start
   const st = await api("state");
-  if (st && st.running) startPolling();
+  if (st && st.running) startPolling(); else renderQueue(await api("queue"));
 });
 function showOutput() {
   const out = INIT.output;
@@ -207,13 +218,11 @@ $("go").onclick = async () => {
   if (!text) { $("src").focus(); toast("Вставь ссылку на запись или выбери файл", "ti-info-circle"); return; }
   const from = parseTime($("optFrom").value), to = parseTime($("optTo").value);
   if (($("optFrom").value && from === null) || ($("optTo").value && to === null)) { toast("Время пиши так: 1:20:00", "ti-alert-triangle"); return; }
-  const r = await api("start", text, { clips: parseInt($("optClips").value) || S.clips, chat: chatFile, from: from || 0, to: to || null });
+  const r = await api("start", text, { clips: parseInt($("optClips").value) || S.clips, chat: chatFile, from: from || 0, to: to || null,
+                                       preset: $("optPreset").value });
   if (r && r.error) { toast(r.error, "ti-alert-triangle"); return; }
-  liveKey = ""; $("liveGrid").innerHTML = ""; $("liveBlock").classList.add("hidden");
-  const k = kindOf(text);
-  $("jobKind").innerHTML = `<i class="ti ${KIND_ICON[k] || "ti-link"}"></i>`;
-  $("jobTitle").textContent = k === "local" ? text.split("\\").pop() : "Открываю видео…";
-  $("jobSub").textContent = "";
+  $("src").value = ""; onSrc();
+  if (r.queued) { toast("Добавлено в очередь", "ti-list-check"); renderQueue(await api("queue")); return; }
   startPolling();
 };
 let stopping = false;
@@ -228,17 +237,75 @@ $("railJob").onclick = () => showPage("new");
 
 // ---------- new: progress ----------
 function startPolling() {
-  $("job").classList.remove("hidden", "done");
-  $("jobErr").classList.add("hidden");
-  stopping = false;
-  $("stop").classList.remove("hidden"); $("stop").disabled = false;
-  $("stop").innerHTML = '<i class="ti ti-player-stop"></i>Остановить';
-  $("go").disabled = true;
   $("how").classList.add("hidden");
   clearInterval(polling);
   polling = setInterval(poll, 600);
   poll();
 }
+// a new run in the card (the first one, or the next of the queue)
+let curQid = null, endedQid = null;
+function resetJobCard(st) {
+  curQid = st.qid;
+  liveKey = ""; $("liveGrid").innerHTML = ""; $("liveBlock").classList.add("hidden");
+  $("job").classList.remove("hidden", "done");
+  $("jobErr").classList.add("hidden");
+  stopping = false;
+  $("stop").classList.remove("hidden"); $("stop").disabled = false;
+  $("stop").innerHTML = '<i class="ti ti-player-stop"></i>Остановить';
+  const item = ((st.queue || {}).items || []).find((i) => i.id === st.qid), text = item ? item.text : "";
+  const k = kindOf(text);
+  $("jobKind").innerHTML = `<i class="ti ${KIND_ICON[k] || "ti-link"}"></i>`;
+  $("jobTitle").textContent = k === "local" ? text.split("\\").pop() : "Открываю видео…";
+  $("jobSub").textContent = "";
+}
+const Q_ICON = { waiting: "ti-clock", interrupted: "ti-player-pause", running: "ti-loader-2 spin", done: "ti-circle-check", error: "ti-alert-triangle", stopped: "ti-player-stop" };
+function renderQueue(q) {
+  if (!q) return;
+  const items = q.items || [];
+  const waiting = items.filter((i) => i.state === "waiting" || i.state === "interrupted");
+  const running = items.some((i) => i.state === "running");
+  const finished = items.filter((i) => ["done", "error", "stopped"].includes(i.state));
+  // the block shows when there is more than the one run in the card
+  const show = waiting.length > 0 || (finished.length > 0 && items.length > 1);
+  $("queueBlock").classList.toggle("hidden", !show);
+  $("qResume").classList.toggle("hidden", !(q.paused && waiting.length && !running));
+  $("qPause").classList.toggle("hidden", !(running && waiting.length && !q.paused));
+  $("qClear").classList.toggle("hidden", !finished.length);
+  const interrupted = waiting.some((i) => i.state === "interrupted");
+  $("qNote").classList.toggle("hidden", !(q.paused && waiting.length && !running));
+  $("qNote").textContent = interrupted ? "Программа закрылась во время нарезки. Она продолжится с того места, где остановилась."
+                                       : "Очередь на паузе.";
+  $("go").innerHTML = running ? '<i class="ti ti-playlist-add"></i>В очередь' : '<i class="ti ti-scissors"></i>Нарезать';
+  const presetName = (id) => (PR.list.find((p) => p.id === id) || {}).name;
+  const sub = (i) => ({
+    waiting: "ждёт", interrupted: "прервана, продолжит с места остановки", running: "идёт сейчас",
+    done: "готово: " + plural(i.clips || 0, "клип", "клипа", "клипов"), stopped: "остановлена", error: i.error || "ошибка",
+  }[i.state] || "") + (i.preset && presetName(i.preset) ? " · " + presetName(i.preset) : "");
+  const wIdx = (i) => waiting.indexOf(i);
+  $("qList").innerHTML = items.map((i) => {
+    const k = kindOf(i.text), title = i.title || (k === "local" ? i.text.split("\\").pop() : i.text);
+    const btn = (act, icon, tip) => `<button class="icon-btn" data-act="${act}" title="${tip}"><i class="ti ${icon}"></i></button>`;
+    const btns = [];
+    if (wIdx(i) > 0) btns.push(btn("up", "ti-arrow-up", "Раньше"));
+    if (wIdx(i) >= 0 && wIdx(i) < waiting.length - 1) btns.push(btn("down", "ti-arrow-down", "Позже"));
+    if (i.state === "done" && i.project) btns.push(btn("open", "ti-movie", "Открыть клипы"));
+    if (i.state === "error" || i.state === "stopped") btns.push(btn("retry", "ti-refresh", "Ещё раз (продолжит с места остановки)"));
+    if (i.state !== "running") btns.push(btn("remove", "ti-x", "Убрать из очереди"));
+    return `<div class="q-item ${i.state}" data-id="${i.id}"><span class="q-ico"><i class="ti ${Q_ICON[i.state] || "ti-clock"}"></i></span>
+      <div class="q-main"><div class="q-title">${esc(title)}</div><div class="q-sub">${esc(sub(i))}</div></div>
+      <div class="q-btns">${btns.join("")}</div></div>`;
+  }).join("");
+  $("qList").querySelectorAll("[data-act]").forEach((b) => b.onclick = async () => {
+    const id = b.closest(".q-item").dataset.id, act = b.dataset.act;
+    if (act === "open") { const it = items.find((x) => x.id === id); showPage("library"); openProject(it.project); return; }
+    const call = { up: ["queue_move", id, -1], down: ["queue_move", id, 1], retry: ["queue_retry", id], remove: ["queue_remove", id] }[act];
+    renderQueue(await api(...call));
+    if (act === "retry") startPolling();
+  });
+}
+$("qResume").onclick = async () => { renderQueue(await api("queue_resume")); startPolling(); };
+$("qPause").onclick = async () => { renderQueue(await api("queue_pause")); toast("Следующая нарезка не начнётся сама", "ti-player-pause"); };
+$("qClear").onclick = async () => renderQueue(await api("queue_clear"));
 function buildTrack(stages) {
   const tr = $("track");
   if (tr.childElementCount === stages.length) return;
@@ -249,7 +316,9 @@ function buildTrack(stages) {
 }
 async function poll() {
   const st = await api("state");
-  if (!st) return;
+  if (!st) { clearInterval(polling); polling = null; return; }
+  renderQueue(st.queue);
+  if (st.qid !== curQid) resetJobCard(st);
   buildTrack(st.stages);
   const segs = $("track").children;
   const cur = st.stages.findIndex(([k]) => k === st.stage);
@@ -291,9 +360,16 @@ async function poll() {
     clips.forEach((c) => g.appendChild(clipCard(c, st.project)));
   }
   if (!st.running) {
-    clearInterval(polling); polling = null;
-    $("go").disabled = false; $("stop").classList.add("hidden");
+    // more in the queue: keep watching, the next run takes the card in a few seconds
+    const q = st.queue || {}, more = !q.paused && (q.items || []).some((i) => i.state === "waiting" || i.state === "interrupted");
+    if (!more) {
+      clearInterval(polling); polling = null;
+      setTimeout(async () => renderQueue(await api("queue")), 1600);   // the queue notes the end within a second
+    }
+    $("stop").classList.add("hidden");
     $("railJob").classList.add("hidden");
+    if (endedQid === st.qid) return;   // already shown
+    endedQid = st.qid;
     if (st.error) {
       const stopped = st.error === "Остановлено";
       $("jobErr").className = "job-err" + (stopped ? " stopped" : "");
@@ -411,6 +487,7 @@ $("openOut").onclick = () => api("open_output");
 // ---------- settings ----------
 function fillSettings() {
   if (setDesigner) { setDesigner.sync(); setPv.setLook(lookOf(S), setCtx); }
+  showSplitSetting();
   document.querySelectorAll("#settingsForm [data-k]").forEach((inp) => {
     const k = inp.dataset.k, v = S[k];
     if (inp.type === "checkbox") inp.checked = !!v; else inp.value = v ?? "";
@@ -432,6 +509,117 @@ function fillSettings() {
     });
   });
 }
+// ---------- presets (core/presets.py): the whole look in one named set ----------
+let PR = { list: [], current: "", channels: {} };
+const LAY_ICON = { facecam: "lay-fc", split: "lay-sp", crop: "lay-cr", full: "lay-fu", blur: "lay-bl", auto: "lay-bl" };
+async function loadPresets(r) {
+  PR = r || await api("presets");
+  drawPresets(); fillPresetSelect();
+}
+function presetWord(v) {
+  const look = lookOf(v), w = look.upper ? "ВОТ ЭТО" : "Вот это";
+  const k = 15 / (+look.size * ((FONT_INFO[look.font] || {}).scale || 0.8));
+  return `<div class="sp-line static">${lineHTML(look, w.split(" "), 1, 0.6, k, { noScale: true })}</div>`;
+}
+function drawPresets() {
+  const g = $("prGrid");
+  g.innerHTML = PR.list.map((p) => {
+    const v = { ...S, ...p.values }, lay = LAY_ICON[v.layout] || "lay-bl";
+    return `<div class="pr-card ${p.id === S.preset ? "on" : ""}" data-id="${esc(p.id)}" title="Применить">
+      <div class="pr-top"><span class="lay ${lay}"><i></i><i></i></span><div class="pr-name">${esc(p.name)}</div></div>
+      <div class="pr-word">${v.subtitles === false ? '<span class="note">без субтитров</span>' : presetWord(v)}</div>
+      <div class="pr-note">${esc(p.note || [v.format, plural(v.clips, "клип", "клипа", "клипов"), `${v.min_len}–${v.max_len} с`].join(", "))}</div>
+      <div class="pr-tools">
+        <span class="pr-tag">${p.builtin ? "встроенный" : "свой"}</span>
+        <button data-act="copy" title="Копия"><i class="ti ti-copy"></i></button>
+        ${p.builtin ? "" : '<button data-act="save" title="Записать в него текущие настройки"><i class="ti ti-device-floppy"></i></button><button data-act="rename" title="Переименовать"><i class="ti ti-pencil"></i></button>'}
+        <button data-act="export" title="Сохранить в файл"><i class="ti ti-file-export"></i></button>
+        ${p.builtin ? "" : '<button data-act="delete" title="Удалить"><i class="ti ti-trash"></i></button>'}
+      </div></div>`;
+  }).join("");
+  g.querySelectorAll(".pr-card").forEach((c) => c.onclick = (e) => {
+    const b = e.target.closest("[data-act]"), id = c.dataset.id;
+    if (b) { e.stopPropagation(); presetAct(b.dataset.act, id); } else applyPreset(id);
+  });
+  // channels
+  const chans = Object.entries(PR.channels || {});
+  $("prChans").classList.toggle("hidden", !chans.length);
+  const opts = (sel) => `<option value="">Как в настройках</option>` + PR.list.map((p) => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  $("prChanList").innerHTML = chans.map(([key, c]) => `<div class="pr-chan"><span><i class="ti ${KIND_ICON[c.kind] || "ti-link"}"></i>${esc(c.name)}</span>
+    <div class="select"><select data-ch="${esc(key)}">${opts(c.preset)}</select></div></div>`).join("");
+  $("prChanList").querySelectorAll("select").forEach((s) => s.onchange = async () => {
+    await loadPresets(await api("preset_bind", s.dataset.ch, s.value));
+    toast(s.value ? "Канал будет нарезаться с этим пресетом" : "Канал берёт настройки", "ti-link");
+  });
+}
+function fillPresetSelect() {
+  const sel = $("optPreset"), cur = sel.value;
+  sel.innerHTML = `<option value="">Текущие настройки</option>` + PR.list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  sel.value = PR.list.some((p) => p.id === cur) ? cur : "";
+}
+$("optPreset").addEventListener("change", () => {
+  const p = PR.list.find((x) => x.id === $("optPreset").value);
+  $("optClips").value = (p && p.values.clips) || S.clips;
+});
+function afterLook(r, text, icon) {
+  S = r.settings; INIT.settings = S; fillSettings(); drawPresets(); $("optClips").value = S.clips;
+  toast(text, icon, 6000, { label: "Отменить", fn: async () => {
+    S = await api("preset_restore", r.before); INIT.settings = S; fillSettings(); drawPresets(); $("optClips").value = S.clips;
+    toast("Вернул как было", "ti-arrow-back-up");
+  } });
+}
+async function applyPreset(id) {
+  const r = await api("preset_apply", id);
+  if (r.error) { toast(r.error, "ti-alert-triangle"); return; }
+  afterLook(r, "Пресет «" + (PR.list.find((p) => p.id === id) || {}).name + "» применён", "ti-check");
+}
+async function presetAct(act, id) {
+  const p = PR.list.find((x) => x.id === id);
+  if (act === "copy") { await loadPresets(await api("preset_duplicate", id)); toast("Копия создана", "ti-copy"); }
+  if (act === "rename") {
+    const name = await ask("Переименовать пресет", "", "Сохранить", false, p.name);
+    if (name) await loadPresets(await api("preset_rename", id, name));
+  }
+  if (act === "save") {
+    if (!(await ask("Записать текущие настройки в «" + p.name + "»?", "Раскладка, формат, субтитры и длина клипов из настроек ниже заменят то, что было в пресете.", "Записать"))) return;
+    await loadPresets(await api("preset_save", p.name, id)); toast("Пресет обновлён", "ti-device-floppy");
+  }
+  if (act === "export") { const f = await api("preset_export", id); if (f) toast("Сохранено в " + f.split("\\").pop(), "ti-file-export"); }
+  if (act === "delete") {
+    if (!(await ask("Удалить пресет «" + p.name + "»?", "Каналы, которые его брали, перейдут на настройки.", "Удалить", true))) return;
+    await loadPresets(await api("preset_delete", id)); S.preset = PR.current; toast("Пресет удалён", "ti-trash");
+  }
+}
+$("prSave").onclick = async () => {
+  const name = await ask("Новый пресет", "Сохранит раскладку, формат, субтитры и длину клипов из настроек.", "Сохранить", false, "Мой пресет");
+  if (!name) return;
+  const r = await api("preset_save", name, null);
+  S.preset = r.current; await loadPresets(r); toast("Пресет «" + name + "» сохранён", "ti-device-floppy");
+};
+$("prRandom").onclick = async () => afterLook(await api("preset_random"), "Новый случайный вид", "ti-dice-5");
+$("prImport").onclick = async () => {
+  const r = await api("preset_import");
+  if (!r) return;
+  if (r.error) { toast(r.error, "ti-alert-triangle"); return; }
+  await loadPresets(r); toast("Пресет добавлен", "ti-file-import");
+};
+
+// the background video of the split layout: a file or a folder
+function showSplitSetting() {
+  const p = S.split_video || "";
+  $("splitInfo").textContent = p ? p : "Для раскладки «стрим + фоновое видео»: файл или папка (каждый клип возьмёт своё)";
+  $("splitClear").classList.toggle("hidden", !p);
+}
+async function setSplitVideo(p) {
+  S.split_video = p;
+  await api("save_settings", { split_video: p });
+  showSplitSetting();
+  if (p) toast("Фоновое видео выбрано", "ti-movie", 1400);
+}
+$("splitFile").onclick = async () => { const p = await api("pick_split_video", false); if (p) setSplitVideo(p); };
+$("splitDir").onclick = async () => { const p = await api("pick_split_video", true); if (p) setSplitVideo(p); };
+$("splitClear").onclick = () => setSplitVideo("");
+
 // ---------- updates: GitHub release → app.zip (code only) → ClipForge.exe swaps it on restart ----------
 const UPD = { st: null, timer: null };
 function mb(n) { return n ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " МБ" : ""; }
@@ -521,12 +709,14 @@ function openSubStudio() {
       requestAnimationFrame(tick);
     })();
   }
-  setCtx = { layout: S.layout === "facecam" ? "facecam" : "blur", cam_share: +S.cam_share || 0.36 };
+  setCtx = { ...S, layout: ["facecam", "split"].includes(S.layout) ? S.layout : "blur" };
+  $("setPhone").style.aspectRatio = "1080 / " + frameH(setCtx);
   setDesigner.sync(); setPv.setLook(lookOf(S), setCtx);
   api("sample_still").then((r) => {
     if (!r) return;
     $("setStill").src = r.url;
-    setCtx = { layout: r.layout, cam_share: +r.cam_share || 0.36 }; setPv.setLook(lookOf(S), setCtx);
+    setCtx = r; $("setPhone").style.aspectRatio = "1080 / " + frameH(r);
+    setPv.setLook(lookOf(S), setCtx);
   });
 }
 
@@ -556,15 +746,24 @@ async function openEditor(folder, id) {
     const bare = k.slice(4);
     subs[k] = k in cs ? cs[k] : (old && bare in old && bare !== "pos" ? old[bare] : S[k]);
   }
+  const L = c.look || {};   // the clip's look resolved over the settings
   ED = { folder, c, start: c.start, end: c.end, layout: c.layout || "blur",
          facecam: c.facecam ? { ...c.facecam } : null, face_x: c.face_x ?? 0.5, game_x: c.game_x ?? 0.5,
          cam_share: c.cam_share ?? S.cam_share, game_zoom: c.game_zoom ?? 1, subs,
+         format: L.format || "9:16", cam_pos: L.cam_pos || "top", cam_width: +(L.cam_width ?? 1),
+         sep: +(L.sep || 0), sep_color: L.sep_color || "#FFFFFF", split_share: +(L.split_share ?? 0.6),
+         split_zoom: +(L.split_zoom ?? 1), split_x: +(L.split_x ?? 0.5), split_file: c.split_file || null,
+         split_url: L.split_url || "", split_offset: +(c.split_offset || 0),
          words: JSON.parse(JSON.stringify(c.words || [])), wordsEdited: false, frameFor: null, dirty: false };
   $("edTitle").value = c.title || "";
   $("edOut").src = c.url; $("edSrc").src = c.seg_url;
   $("edErr").classList.add("hidden"); $("edBusy").classList.add("hidden"); $("edSave").disabled = false;
   document.querySelector('#edTabs button[data-et="cut"]').click();
-  for (const [k, v] of [["lkCam", ED.cam_share], ["lkZoom", ED.game_zoom], ["lkGameX", ED.game_x], ["lkFaceX", ED.face_x]]) { $(k).value = v; paintRange($(k)); }
+  for (const [k, v] of [["lkCam", ED.cam_share], ["lkGameX", ED.game_x], ["lkFaceX", ED.face_x], ["lkCamW", ED.cam_width],
+                        ["lkSplit", ED.split_share], ["lkSplitX", ED.split_x], ["lkSep", ED.sep]]) { $(k).value = v; paintRange($(k)); }
+  $("pvSplit").src = ED.split_url || "";
+  if (!ED.split_url) $("pvSplit").removeAttribute("src");
+  showSplitName();
   setLayout(ED.layout);
   if (!edDesigner) edDesigner = buildDesigner($("sdEditor"), () => ED.subs, (ch) => {
     Object.assign(ED.subs, ch);
@@ -580,7 +779,7 @@ async function openEditor(folder, id) {
 }
 async function closeEditor() {
   if (ED && ED.dirty && !(await ask("Выйти без перемонтажа?", "Изменения этого клипа не сохранятся.", "Выйти"))) return false;
-  for (const v of [$("edSrc"), $("edOut"), $("pvSrc")]) { v.pause(); v.removeAttribute("src"); v.load(); }
+  for (const v of [$("edSrc"), $("edOut"), $("pvSrc"), $("pvSplit")]) { v.pause(); v.removeAttribute("src"); v.load(); }
   $("editor").classList.add("hidden"); ED = null;
   return true;
 }
@@ -608,7 +807,7 @@ function pvMode(m) {
 document.querySelectorAll("#pvMode button").forEach((b) => b.onclick = () => ED && pvMode(b.dataset.m));
 function pvRefresh() {
   if (!ED) return;
-  PV.sub.setLook(lookOf(ED.subs), { layout: ED.layout, cam_share: +ED.cam_share });
+  PV.sub.setLook(lookOf(ED.subs), lookChanges());
   PV.sub.setWords(ED.words, ED.start, ED.end);
   $("pvSubs").classList.toggle("hidden", PV.mode !== "live" || !$("sbOn").checked);
   pvDraw();
@@ -616,8 +815,10 @@ function pvRefresh() {
 function pvDraw() {
   if (!ED || PV.mode !== "live") return;
   const v = $("pvSrc");
-  drawLayout($("pvCanvas"), v, ED.layout, lookChanges());
-  PV.sub.draw(v.currentTime + ED.c.seg_start - ED.start);
+  const t = v.currentTime + ED.c.seg_start - ED.start;
+  if (ED.layout === "split") syncSplit(t, !v.paused);
+  drawLayout($("pvCanvas"), v, ED.layout, lookChanges(), $("pvSplit"));
+  PV.sub.draw(t);
   pvTime();
 }
 function pvTime() {
@@ -642,7 +843,18 @@ function playPreview() {
 $("pvSrc").addEventListener("loadeddata", () => { if (ED) { $("pvSrc").currentTime = ED.start - ED.c.seg_start; } });
 $("pvSrc").addEventListener("seeked", pvDraw);
 $("pvSrc").addEventListener("play", () => { $("edPhone").classList.add("playing"); if (!PV.raf) PV.raf = requestAnimationFrame(pvLoop); });
-$("pvSrc").addEventListener("pause", () => $("edPhone").classList.remove("playing"));
+$("pvSrc").addEventListener("pause", () => { $("edPhone").classList.remove("playing"); $("pvSplit").pause(); });
+// the split background follows the clip: render.py starts it at split_offset and loops it
+function syncSplit(t, playing) {
+  const b = $("pvSplit");
+  if (!b.duration || !isFinite(b.duration)) return;
+  const want = (ED.split_offset + Math.max(0, t)) % b.duration;
+  if (Math.abs(b.currentTime - want) > (playing ? 0.35 : 0.05)) b.currentTime = want;
+  if (playing && b.paused) b.play().catch(() => {});
+  if (!playing && !b.paused) b.pause();
+}
+$("pvSplit").addEventListener("loadeddata", () => pvDraw());
+$("pvSplit").addEventListener("seeked", () => { if ($("pvSrc").paused) pvDraw(); });
 $("pvCanvas").onclick = playPreview;
 $("edOut").onclick = () => togglePlay($("edOut"));
 $("edPlay").onclick = playPreview;
@@ -704,16 +916,34 @@ document.querySelectorAll("#layoutSeg button").forEach((b) => b.onclick = () => 
 function setLayout(l) {
   ED.layout = l;
   document.querySelectorAll("#layoutSeg button").forEach((b) => b.classList.toggle("on", b.dataset.l === l));
-  document.querySelectorAll(".only-facecam").forEach((x) => x.classList.toggle("hidden", l !== "facecam"));
-  document.querySelectorAll(".only-crop").forEach((x) => x.classList.toggle("hidden", l !== "crop"));
   if (l === "facecam" && !ED.facecam) ED.facecam = { x: 0, y: 0, w: 0.25, h: 0.25 };
   $("lookHint").textContent = {
     facecam: "Обведи вебку рамкой: тяни рамку за середину, размер — за кружок в углу. Можно нарисовать заново мышкой.",
     blur: "Весь кадр по центру, сверху и снизу его размытая копия.",
     crop: "В клип попадает выделенная полоса. Двигай её ползунком «Сдвиг обрезки».",
     full: "Весь кадр по центру, сверху и снизу чёрные поля.",
+    split: "Стрим сверху, снизу фоновое видео (паркур, мыло, игра). Папку с видео выбирают в настройках: каждый клип берёт своё.",
   }[l];
+  lookControls();
   drawLook();
+}
+// which controls the layout has, and their state
+function lookControls() {
+  const l = ED.layout, seams = l === "facecam" || l === "split";
+  document.querySelectorAll(".only-facecam").forEach((x) => x.classList.toggle("hidden", l !== "facecam"));
+  document.querySelectorAll(".only-crop").forEach((x) => x.classList.toggle("hidden", l !== "crop"));
+  document.querySelectorAll(".only-split").forEach((x) => x.classList.toggle("hidden", l !== "split"));
+  document.querySelectorAll(".only-seams").forEach((x) => x.classList.toggle("hidden", !seams));
+  $("lkSepColorRow").classList.toggle("hidden", !seams || !ED.sep);
+  $("lkZoom").value = l === "split" ? ED.split_zoom : ED.game_zoom; paintRange($("lkZoom"));
+  document.querySelectorAll("#lkFormat .chip").forEach((b) => b.classList.toggle("on", b.dataset.v === ED.format));
+  document.querySelectorAll("#lkCamPos .chip").forEach((b) => b.classList.toggle("on", b.dataset.v === ED.cam_pos));
+  document.querySelectorAll("#lkSepColor .sw").forEach((b) => b.classList.toggle("on", b.dataset.c === ED.sep_color));
+  $("edPhone").style.aspectRatio = "1080 / " + frameH(ED);
+}
+function showSplitName() {
+  const f = ED.split_file || "";
+  $("lkSplitName").textContent = f ? f.split(/[\\/]/).pop() : (ED.split_url ? "Из настроек" : "Фон не выбран — выбери видео");
 }
 async function loadFrame() {
   if (ED.frameFor === ED.c.id) return;
@@ -729,9 +959,15 @@ function drawLook() {
     const f = ED.facecam;
     Object.assign(r.style, { left: f.x * 100 + "%", top: f.y * 100 + "%", width: f.w * 100 + "%", height: f.h * 100 + "%" });
   }
-  if (ED.layout === "crop") {
-    const w = 0.3164 / ED.game_zoom, x = Math.min(1 - w, Math.max(0, ED.face_x - w / 2));
-    Object.assign(cr.style, { left: x * 100 + "%", width: w * 100 + "%" });
+  cr.classList.toggle("hidden", ED.layout !== "crop" && ED.layout !== "split");
+  if (ED.layout === "crop" || ED.layout === "split") {
+    // the part of the source that goes into the clip (compose: crop / _game_crop of the split's top)
+    const img = $("frameImg"), W = img.naturalWidth || 1920, H = img.naturalHeight || 1080, OH = frameH(ED);
+    const split = ED.layout === "split";
+    const bandH = split ? evenPx(OH * clampN(ED.split_share, 0.3, 0.8)) : OH;
+    const z = split ? ED.split_zoom : ED.game_zoom, xc = split ? ED.split_x : ED.face_x;
+    const [cw, ch, cx, cy] = gameCrop(W, H, Math.max(1, z), xc, 1080, bandH);
+    Object.assign(cr.style, { left: cx / W * 100 + "%", width: cw / W * 100 + "%", top: cy / H * 100 + "%", bottom: (1 - (cy + ch) / H) * 100 + "%" });
   }
 }
 (function camDrag() {
@@ -759,11 +995,30 @@ function drawLook() {
   });
 })();
 $("lkCam").addEventListener("input", (e) => { ED.cam_share = +e.target.value; dirty(); });
-$("lkZoom").addEventListener("input", (e) => { ED.game_zoom = +e.target.value; drawLook(); dirty(); });
+$("lkZoom").addEventListener("input", (e) => { ED[ED.layout === "split" ? "split_zoom" : "game_zoom"] = +e.target.value; drawLook(); dirty(); });
+$("lkCamW").addEventListener("input", (e) => { ED.cam_width = +e.target.value; dirty(); });
+$("lkSplit").addEventListener("input", (e) => { ED.split_share = +e.target.value; drawLook(); dirty(); });
+$("lkSplitX").addEventListener("input", (e) => { ED.split_x = +e.target.value; drawLook(); dirty(); });
+$("lkSep").addEventListener("input", (e) => { ED.sep = +e.target.value; lookControls(); dirty(); });
+document.querySelectorAll("#lkFormat .chip").forEach((b) => b.onclick = () => { ED.format = b.dataset.v; lookControls(); drawLook(); dirty(); });
+document.querySelectorAll("#lkCamPos .chip").forEach((b) => b.onclick = () => { ED.cam_pos = b.dataset.v; lookControls(); dirty(); });
+$("lkSepColor").innerHTML = ["#FFFFFF", "#FFE500", "#FF3B3B", "#39E6FF", "#5AFF40", "#000000"].map((c) =>
+  `<button class="sw" data-c="${c}" style="--c:${c}" title="${c}"></button>`).join("");
+document.querySelectorAll("#lkSepColor .sw").forEach((b) => b.onclick = () => { ED.sep_color = b.dataset.c; lookControls(); dirty(); });
+$("lkSplitPick").onclick = async () => {
+  const p = await api("pick_split_video", false);
+  if (!p || !ED) return;
+  ED.split_file = p; ED.split_offset = 0; ED.split_url = await api("split_url", p);
+  $("pvSplit").src = ED.split_url; showSplitName(); dirty();
+};
 $("lkGameX").addEventListener("input", (e) => { ED.game_x = +e.target.value; dirty(); });
 $("lkFaceX").addEventListener("input", (e) => { ED.face_x = +e.target.value; drawLook(); dirty(); });
+const ED_LOOK = ["layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "format", "cam_pos", "cam_width",
+                 "sep", "sep_color", "split_share", "split_zoom", "split_x", "split_file"];
 function lookChanges() {
-  return { layout: ED.layout, facecam: ED.facecam, face_x: ED.face_x, game_x: ED.game_x, cam_share: ED.cam_share, game_zoom: ED.game_zoom };
+  const o = {};
+  for (const k of ED_LOOK) if (ED[k] !== null && ED[k] !== undefined) o[k] = ED[k];
+  return o;
 }
 $("lookRemember").onclick = async () => {
   if (ED.dirty) await save();

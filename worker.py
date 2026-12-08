@@ -30,7 +30,8 @@ def write_state(path, state):
 def run(task):
     from core.pipeline import Job
     rng = tuple(task["range"]) if task.get("range") else None
-    job = Job(task["text"], task["settings"], task.get("chat") or None, task.get("clips"), rng)
+    job = Job(task["text"], task["settings"], task.get("chat") or None, task.get("clips"), rng,
+              task.get("preset") or None, task.get("checkpoint") or None)
     t = threading.Thread(target=job.run, daemon=True)
     t.start()
     cancel = Path(task["cancel"])
