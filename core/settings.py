@@ -99,6 +99,13 @@ DEFAULTS = {
     "live_wait": 180,            # seconds to wait for a dropped stream to come back before ending
     "live_chat": True,           # read the Twitch chat (anonymously, over IRC)
     "live_keep_after": False,    # keep the recording when the stream ends
+    # posting (core/publish.py); the accounts are in publish_keys.json, not here
+    "auto_pub": "off",           # off | best | all: post the clips of every finished run
+    "auto_pub_count": 3,         # «best»: how many of a run
+    "auto_pub_targets": ["youtube"],
+    "auto_pub_first": 1,         # hours until the first post
+    "auto_pub_every": 3,         # hours between posts
+    "auto_pub_privacy": "public",
     "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
 }
 

@@ -377,6 +377,40 @@
             <div class="row-s"><div><b>Распознавать речь всего стрима</b><small>Точнее выбирает моменты, но дольше в несколько раз</small></div><label class="switch"><input data-k="full_analysis" type="checkbox"><span></span></label></div>
           </section>
 
+          <section class="set-sec" id="pubSec">
+            <h3>Публикация</h3>
+            <p class="sec-note">Клипы сами уходят на площадки: YouTube Shorts напрямую, TikTok и Instagram через сервис Upload-Post. Ключи и доступы хранятся только на этом компьютере.</p>
+            <div class="row-s"><div><b>YouTube Shorts</b><small id="ytStatus">Не подключён</small></div>
+              <div class="row-btns"><button class="btn quiet sm" id="ytOff"><i class="ti ti-plug-x"></i>Отключить</button><button class="btn gold sm" id="ytConnect"><i class="ti ti-brand-youtube"></i>Подключить</button></div></div>
+            <details class="fine" id="ytHow">
+              <summary>Как подключить YouTube: один раз, минут 5</summary>
+              <ol class="steps">
+                <li>Открой <a href="#" data-link="https://console.cloud.google.com/projectcreate">Google Cloud</a> и создай проект с любым названием.</li>
+                <li>Включи для него <a href="#" data-link="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</a>.</li>
+                <li>В разделе <a href="#" data-link="https://console.cloud.google.com/auth/overview">Google Auth Platform</a> заполни название приложения и почту, тип — External. В «Audience» добавь свою почту в тестовые пользователи.</li>
+                <li>В <a href="#" data-link="https://console.cloud.google.com/auth/clients">Clients</a> создай клиент типа «Desktop app».</li>
+                <li>Скопируй Client ID и Client secret сюда и нажми «Подключить»: откроется браузер, разреши доступ к каналу.</li>
+              </ol>
+              <div class="key-row"><input type="text" id="ytId" placeholder="Client ID: …apps.googleusercontent.com" autocomplete="off" spellcheck="false"><input type="password" id="ytSecret" placeholder="Client secret" autocomplete="off"></div>
+              <p class="sec-note">Пока приложение в Google в тестовом режиме, доступ надо продлевать раз в неделю: нажми «Подключить» ещё раз.</p>
+            </details>
+            <div class="row-s"><div><b>TikTok и Instagram</b><small id="upStatus">Через <a href="#" data-link="https://app.upload-post.com/">Upload-Post</a>: там подключаешь аккаунты, сюда вставляешь API-ключ</small></div>
+              <div class="row-btns"><input type="password" id="upKey" placeholder="API-ключ Upload-Post" autocomplete="off"><button class="btn quiet sm" id="upConnect">Проверить</button><button class="btn quiet sm" id="upOff"><i class="ti ti-plug-x"></i>Отключить</button></div></div>
+            <div class="row-s hidden" id="upUserRow"><div><b>Профиль Upload-Post</b><small id="upAccts"></small></div><div class="select"><select id="upUser"></select></div></div>
+            <h4 class="lines-h">Автопубликация</h4>
+            <div class="row-s"><div><b>Публиковать после нарезки</b><small>Клипы ставятся в расписание площадок: программа может быть закрыта, когда они выйдут</small></div>
+              <div class="select"><select data-k="auto_pub"><option value="off">Нет, вручную</option><option value="best">Лучшие клипы</option><option value="all">Все клипы</option></select></div></div>
+            <div class="auto-pub" id="autoPub">
+              <div class="row-s"><div><b>Сколько лучших с каждой нарезки</b></div>
+                <div class="stepper"><button data-step="-1"><i class="ti ti-minus"></i></button><input data-k="auto_pub_count" type="number" min="1" max="20"><button data-step="1"><i class="ti ti-plus"></i></button></div></div>
+              <div class="row-s"><div><b>Куда</b></div><div class="pub-targets" id="autoTargets"></div></div>
+              <div class="row-s"><div><b>Расписание</b><small>Первый клип через столько часов, дальше по одному с промежутком: так площадки показывают их охотнее</small></div>
+                <div class="trio"><label><input data-k="auto_pub_first" type="number" min="0.25" max="72" step="0.25"><span>первый, ч</span></label><label><input data-k="auto_pub_every" type="number" min="0.5" max="72" step="0.5"><span>шаг, ч</span></label></div></div>
+              <div class="row-s"><div><b>Доступ на YouTube</b></div>
+                <div class="select"><select data-k="auto_pub_privacy"><option value="public">Для всех</option><option value="unlisted">По ссылке</option><option value="private">Только мне</option></select></div></div>
+            </div>
+          </section>
+
           <section class="set-sec">
             <h3>Папка</h3>
             <div class="row-s"><div><b>Куда сохранять клипы</b><small id="outPath"></small></div><button class="btn quiet sm" id="pickOut"><i class="ti ti-folder"></i>Изменить</button></div>
@@ -544,6 +578,21 @@
             <ul class="why" id="edWhy"></ul>
             <h4 class="lines-h">Для публикации <small id="edPubNote"></small></h4>
             <div class="pub" id="edPub"></div>
+            <h4 class="lines-h">Опубликовать</h4>
+            <div class="post-box" id="postBox">
+              <div class="pub-targets" id="postTargets"></div>
+              <p class="sec-note hidden" id="postNoAcc">Аккаунты не подключены: <a href="#" id="postToSettings">Настройки → Публикация</a></p>
+              <label class="post-f"><span>Название для YouTube</span><input type="text" id="postTitle" maxlength="100"></label>
+              <label class="post-f"><span>Описание для YouTube</span><textarea id="postDesc" rows="3"></textarea></label>
+              <label class="post-f"><span>Подпись для TikTok и Instagram</span><textarea id="postCap" rows="3"></textarea></label>
+              <div class="post-when">
+                <div class="select"><select id="postMode"><option value="now">Сейчас</option><option value="at">В заданное время</option></select></div>
+                <input type="datetime-local" id="postAt" class="hidden">
+                <div class="select"><select id="postPrivacy" title="Доступ на YouTube"><option value="public">YouTube: для всех</option><option value="unlisted">YouTube: по ссылке</option><option value="private">YouTube: только мне</option></select></div>
+                <button class="btn gold sm" id="postGo"><i class="ti ti-send"></i>Опубликовать</button>
+              </div>
+              <div class="post-list" id="postList"></div>
+            </div>
           </div>
 
           <div class="et" id="et-subs">

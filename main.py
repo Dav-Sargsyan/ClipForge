@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import compose, jobs, learn, llm, paths, presets, projects, render, settings as cfg, subtitles, update  # noqa: E402
+from core import compose, jobs, learn, llm, paths, presets, projects, publish, render, settings as cfg, subtitles, update  # noqa: E402
 from core.log import log, log_exc  # noqa: E402
 
 APP_VERSION = paths.version()
@@ -226,6 +226,7 @@ class Api:
         self._live = None             # Worker of a live stream being clipped (beside the queue)
         self._run_qid = None          # its item in the queue
         self._queue = jobs.Queue()
+        self._pub_q = publish.Publisher()   # posting clips (YouTube, Upload-Post), its own thread
         self._extra_roots = set()     # more folders the media server may serve (split backgrounds of clips)
         self._run_clips = (None, 0, [])  # (project dir, project.json mtime, clip views): cache for state()
         self._edits = {}              # "folder|clip id" → {"running", "queued", "progress", "error", "clip"}
@@ -280,6 +281,9 @@ class Api:
     def _clip_view(self, c, full=False):
         v = {k: c.get(k) for k in (FULL if full else LITE)}
         v.update(url=media_url(c.get("file")), thumb=media_url(c.get("thumb")))
+        if c.get("file"):
+            v["posts"] = [{k: p[k] for k in ("id", "when", "targets", "created")}
+                          for p in self._pub_q.for_clip(c["file"])]
         if full:
             v["seg_url"] = media_url(c.get("seg_file"))
             v["look"] = self._look(c)   # the clip's look resolved over the settings: what the preview draws
@@ -565,6 +569,8 @@ class Api:
                                            title=st.get("title") or item.get("title", ""),
                                            project=st.get("project"), clips=clips)
                         self._finished_at = time.time()
+                        if state == "done" and st.get("project"):
+                            self._auto_publish(st["project"])
                         if state == "stopped":
                             self._queue.paused = True   # «stop» stops the queue too, not only this run
                         log(f"run {state}: {item['text']}")
@@ -577,6 +583,7 @@ class Api:
                         self._queue.update(qid, title=st["title"])
                 elif not run:
                     self._pump()
+                self._auto_live()
             except Exception:
                 log_exc("queue loop")
 
@@ -587,6 +594,138 @@ class Api:
 
     def queue(self):
         return self._queue.view()
+
+    # posting (core/publish.py): YouTube directly, TikTok / Instagram through Upload-Post
+    def publish_status(self):
+        return publish.status()
+
+    def yt_connect(self, client_id="", client_secret=""):
+        k = publish.keys()   # empty fields: the client saved before (connecting again after the week runs out)
+        client_id, client_secret = client_id or k.get("yt_client_id", ""), client_secret or k.get("yt_client_secret", "")
+        try:
+            return {"ok": True, "channel": publish.yt_connect(client_id, client_secret), **publish.status()}
+        except Exception as e:
+            log_exc("youtube connect")
+            return {"error": str(e)}
+
+    def yt_disconnect(self):
+        publish.yt_disconnect()
+        return publish.status()
+
+    def up_connect(self, key):
+        try:
+            publish.up_connect(key)
+            return publish.status()
+        except Exception as e:
+            log_exc("upload-post connect")
+            return {"error": str(e)}
+
+    def up_disconnect(self):
+        publish.up_disconnect()
+        return publish.status()
+
+    def up_set_user(self, user):
+        publish.save_keys(up_user=user)
+        return publish.status()
+
+    def _clip(self, folder, clip_id):
+        proj = projects.load_project(folder)
+        return next(c for c in proj["clips"] if c["id"] == clip_id)
+
+    def publish_texts(self, folder, clip_id):
+        return publish.texts(self._clip(folder, clip_id))
+
+    def publish_clip(self, folder, clip_id, targets, opts=None):
+        """Post a clip now or at `when` (UTC ISO); texts as edited on the page."""
+        o = dict(opts or {})
+        c = self._clip(folder, clip_id)
+        if not c.get("file") or not Path(c["file"]).exists():
+            return {"error": "Файл клипа не найден"}
+        targets = [t for t in targets or [] if t in publish.PLATFORMS]
+        if not targets:
+            return {"error": "Выбери, куда публиковать"}
+        st = publish.status()
+        if "youtube" in targets and not st["youtube"]["connected"]:
+            return {"error": "YouTube не подключён: Настройки → Публикация"}
+        if any(t in targets for t in ("tiktok", "instagram")) and not st["uploadpost"]["connected"]:
+            return {"error": "TikTok и Instagram публикуются через Upload-Post: подключи его в настройках"}
+        t = publish.texts(c)
+        if o.get("title"):
+            t["title"] = t["youtube"]["title"] = o["title"][:100]
+        if o.get("description") is not None:
+            t["youtube"]["description"] = o["description"]
+        if o.get("caption"):
+            t["tiktok"] = t["instagram"] = o["caption"]
+        when = o.get("when") or None
+        if when:
+            from datetime import datetime, timezone
+            try:
+                w = datetime.fromisoformat(when.replace("Z", "+00:00"))
+                if w.tzinfo is None:
+                    w = w.astimezone()   # a local time from the page
+                if (w - datetime.now(timezone.utc)).total_seconds() < 15 * 60:
+                    return {"error": "Время публикации: хотя бы через 15 минут"}
+                when = w.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            except ValueError:
+                return {"error": "Не понял время публикации"}
+        post = self._pub_q.add(c["file"], folder, clip_id, targets, t, when, o.get("privacy") or "public")
+        return {"ok": True, "post": post}
+
+    def publish_list(self):
+        return self._pub_q.view()
+
+    def publish_retry(self, pid):
+        self._pub_q.retry(pid)
+        return self._pub_q.view()
+
+    def publish_remove(self, pid):
+        self._pub_q.remove(pid)
+        return self._pub_q.view()
+
+    def _auto_publish(self, folder):
+        """After a run (and while a stream is clipped live): post the new clips by the «автопубликация»
+        setting, spread over time. Calling it again posts only clips that have no post yet."""
+        s = self._s
+        mode = s.get("auto_pub") or "off"
+        if mode == "off":
+            return 0
+        st = publish.status()
+        targets = [t for t in (s.get("auto_pub_targets") or ["youtube"])
+                   if (t == "youtube" and st["youtube"]["connected"]) or (t != "youtube" and st["uploadpost"]["connected"])]
+        if not targets:
+            log("auto publish: nothing connected")
+            return 0
+        try:
+            proj = projects.load_project(folder)
+        except Exception:
+            return 0
+        clips = [c for c in proj.get("clips", []) if c.get("file") and Path(c["file"]).exists()
+                 and c.get("rating") != "dislike"]
+        if mode == "best":
+            clips = sorted(clips, key=lambda c: -float(c.get("score") or 0))[:int(s.get("auto_pub_count") or 3)]
+        new = [c for c in clips if not self._pub_q.for_clip(c["file"])]
+        if not new:
+            return 0
+        times = publish.slots(len(new), float(s.get("auto_pub_first", 1)), float(s.get("auto_pub_every", 3)),
+                              self._pub_q.last_slot())
+        for c, when in zip(sorted(new, key=lambda c: c["start"]), times):
+            self._pub_q.add(c["file"], folder, c["id"], targets, publish.texts(c), when,
+                            s.get("auto_pub_privacy") or "public")
+        log(f"auto publish: {len(new)} clips of {folder}")
+        return len(new)
+
+    def _auto_live(self):
+        lv = self._live
+        if not lv or getattr(lv, "pub_done", False):
+            return
+        if time.time() - getattr(lv, "pub_at", 0) < 60 and lv.alive():
+            return
+        lv.pub_at = time.time()
+        st = lv.state() or {}
+        if st.get("project"):
+            self._auto_publish(st["project"])
+        if not lv.alive():
+            lv.pub_done = True
 
     # a live stream (core/live.py): recorded and clipped while it is on, beside the queue
     def live_start(self, text, opts=None):
@@ -847,6 +986,16 @@ class Api:
     def open_path(self, path):
         if path and (Path(path).exists() or str(path).startswith("https://github.com/")):
             os.startfile(path)
+        return True
+
+    LINKS = ("https://console.cloud.google.com/", "https://app.upload-post.com/", "https://www.upload-post.com/",
+             "https://youtube.com/", "https://www.youtube.com/", "https://studio.youtube.com/", "https://www.tiktok.com/",
+             "https://www.instagram.com/")
+
+    def open_link(self, url):
+        """A web page in the user's browser: only the pages the publishing setup and the posts link to."""
+        if isinstance(url, str) and url.startswith(self.LINKS):
+            os.startfile(url)
         return True
 
     def reveal(self, path):

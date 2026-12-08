@@ -168,6 +168,7 @@ window.addEventListener("pywebviewready", async () => {
   setupWindow();
   fillSettings();
   fillRunOpts();
+  loadPub();
   loadPresets();
   showOutput();
   loadRecent();
@@ -510,6 +511,7 @@ $("openOut").onclick = () => api("open_output");
 // ---------- settings ----------
 function fillSettings() {
   drawFocus();
+  $("autoPub").classList.toggle("off", (S.auto_pub || "off") === "off");
   if (setDesigner) { setDesigner.sync(); setPv.setLook(lookOf(S), setCtx); }
   showSplitSetting();
   document.querySelectorAll("#settingsForm [data-k]").forEach((inp) => {
@@ -553,6 +555,7 @@ function fillInfo(c) {
   $("edPub").innerHTML = rows.map(([n, v], i) => `<div class="pub-row"><span>${esc(n)}</span><div>${esc(v)}</div><button class="icon-btn" data-i="${i}" title="Скопировать"><i class="ti ti-clipboard"></i></button></div>`).join("");
   $("edPub").querySelectorAll("button").forEach((b) => b.onclick = () => { navigator.clipboard.writeText(rows[+b.dataset.i][1]).then(() => toast("Скопировано", "ti-clipboard-check", 1200)); });
   showRating(c.rating || "");
+  postFill(c);
 }
 function showRating(r) { $("edLike").classList.toggle("on", r === "like"); $("edDislike").classList.toggle("on", r === "dislike"); }
 for (const [id, v] of [["edLike", "like"], ["edDislike", "dislike"]]) $(id).onclick = async () => {
@@ -1825,3 +1828,146 @@ $("lpStop").onclick = async () => {
   await api("live_stop", false);
   toast("Останавливаю запись", "ti-player-stop");
 };
+
+
+// ---------- posting: YouTube directly, TikTok / Instagram through Upload-Post (core/publish.py) ----------
+const PLAT = { youtube: ["YouTube", "ti-brand-youtube"], tiktok: ["TikTok", "ti-brand-tiktok"], instagram: ["Instagram", "ti-brand-instagram"] };
+let PUB = null;
+const pubReady = (p) => p === "youtube" ? PUB && PUB.youtube.connected
+  : PUB && PUB.uploadpost.connected && (!PUB.uploadpost.user || !(PUB.uploadpost.accounts || {})[PUB.uploadpost.user]
+                                        || (PUB.uploadpost.accounts[PUB.uploadpost.user] || []).includes(p));
+async function loadPub(st) {
+  PUB = st || await api("publish_status");
+  const y = PUB.youtube, u = PUB.uploadpost;
+  $("ytStatus").textContent = y.connected ? "Подключён: " + (y.channel || "канал") : y.client ? "Клиент сохранён, нужно разрешить доступ" : "Не подключён";
+  $("ytOff").classList.toggle("hidden", !y.connected);
+  $("ytConnect").innerHTML = '<i class="ti ti-brand-youtube"></i>' + (y.connected ? "Переподключить" : "Подключить");
+  if (!y.connected && !y.client) $("ytHow").open = true;
+  if (u.connected) {
+    const acc = (u.accounts || {})[u.user] || [];
+    $("upStatus").textContent = "Подключён" + (u.plan ? ", тариф " + u.plan : "") + (u.user ? "" : ": создай профиль на upload-post.com");
+    $("upAccts").textContent = acc.length ? "Аккаунты: " + acc.join(", ") : "В этом профиле пока нет подключённых соцсетей";
+    $("upUser").innerHTML = (u.profiles || []).map((x) => `<option ${x === u.user ? "selected" : ""}>${esc(x)}</option>`).join("");
+  }
+  $("upUserRow").classList.toggle("hidden", !u.connected || !(u.profiles || []).length);
+  $("upKey").classList.toggle("hidden", u.connected); $("upConnect").classList.toggle("hidden", u.connected);
+  $("upOff").classList.toggle("hidden", !u.connected);
+  const tg = S.auto_pub_targets || ["youtube"];
+  $("autoTargets").innerHTML = Object.entries(PLAT).map(([k, [n, i]]) =>
+    `<button class="pub-t${tg.includes(k) ? " on" : ""}" data-at="${k}"><i class="ti ${i}"></i>${n}${pubReady(k) ? "" : " · не подключён"}</button>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-link]");
+  if (a) { e.preventDefault(); api("open_link", a.dataset.link); }
+});
+$("autoTargets").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-at]");
+  if (!b) return;
+  const tg = new Set(S.auto_pub_targets || ["youtube"]);
+  tg.has(b.dataset.at) ? tg.delete(b.dataset.at) : tg.add(b.dataset.at);
+  S.auto_pub_targets = [...tg];
+  await api("save_settings", { auto_pub_targets: S.auto_pub_targets });
+  loadPub(PUB);
+});
+document.querySelector('[data-k="auto_pub"]').addEventListener("change", (e) => $("autoPub").classList.toggle("off", e.target.value === "off"));
+$("ytConnect").onclick = async () => {
+  const id = $("ytId").value.trim(), sec = $("ytSecret").value.trim();
+  if ((!id || !sec) && !(PUB && PUB.youtube.client)) { $("ytHow").open = true; toast("Вставь Client ID и Client secret из Google Cloud", "ti-info-circle"); return; }
+  const b = $("ytConnect"); b.disabled = true; b.innerHTML = '<i class="ti ti-loader-2 spin"></i>Жду браузер…';
+  toast("Открыл браузер: выбери канал и разреши доступ", "ti-brand-youtube", 6000);
+  const r = await api("yt_connect", id, sec);
+  b.disabled = false;
+  if (r.error) { toast(r.error, "ti-alert-triangle", 8000); loadPub(); return; }
+  $("ytId").value = ""; $("ytSecret").value = "";
+  loadPub(r); toast("YouTube подключён: " + (r.channel || "канал"), "ti-check");
+};
+$("ytOff").onclick = async () => {
+  if (!(await ask("Отключить YouTube?", "ClipForge перестанет публиковать на канал. Подключить снова можно в любой момент.", "Отключить"))) return;
+  loadPub(await api("yt_disconnect"));
+};
+$("upConnect").onclick = async () => {
+  const k = $("upKey").value.trim();
+  if (!k) { toast("Вставь API-ключ из upload-post.com", "ti-info-circle"); return; }
+  const r = await api("up_connect", k);
+  if (r.error) { toast(r.error, "ti-alert-triangle", 7000); return; }
+  $("upKey").value = ""; loadPub(r); toast("Upload-Post подключён", "ti-check");
+};
+$("upOff").onclick = async () => { loadPub(await api("up_disconnect")); };
+$("upUser").onchange = async () => loadPub(await api("up_set_user", $("upUser").value));
+
+// the editor: «О клипе» → Опубликовать
+const POST = { sel: new Set(JSON.parse(localStorage.getItem("postTargets") || '["youtube"]')), timer: null };
+async function postFill(c) {
+  if (!PUB) await loadPub();
+  const any = Object.keys(PLAT).some(pubReady);
+  $("postNoAcc").classList.toggle("hidden", any);
+  $("postTargets").innerHTML = Object.entries(PLAT).map(([k, [n, i]]) => {
+    const ok = pubReady(k);
+    return `<button class="pub-t${ok && POST.sel.has(k) ? " on" : ""}" data-pt="${k}" ${ok ? "" : "disabled"} title="${ok ? "" : "Не подключён"}"><i class="ti ${i}"></i>${n}</button>`;
+  }).join("");
+  const t = await api("publish_texts", ED.folder, c.id);
+  $("postTitle").value = t.youtube.title; $("postDesc").value = t.youtube.description; $("postCap").value = t.tiktok;
+  $("postMode").value = "now"; $("postAt").classList.add("hidden");
+  drawPosts(c.posts || []);
+  pollPosts();
+}
+$("postTargets").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pt]");
+  if (!b || b.disabled) return;
+  POST.sel.has(b.dataset.pt) ? POST.sel.delete(b.dataset.pt) : POST.sel.add(b.dataset.pt);
+  localStorage.setItem("postTargets", JSON.stringify([...POST.sel]));
+  b.classList.toggle("on", POST.sel.has(b.dataset.pt));
+});
+$("postToSettings").onclick = (e) => { e.preventDefault(); closeEditor && closeEditor(); showPage("settings"); setTimeout(() => $("pubSec").scrollIntoView({ block: "start" }), 200); };
+$("postMode").onchange = () => {
+  const at = $("postMode").value === "at";
+  $("postAt").classList.toggle("hidden", !at);
+  if (at && !$("postAt").value) {
+    const d = new Date(Date.now() + 2 * 3600e3); d.setMinutes(0, 0, 0);
+    $("postAt").value = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  }
+};
+$("postGo").onclick = async () => {
+  if (!ED) return;
+  const targets = [...POST.sel].filter(pubReady);
+  if (!targets.length) { toast("Выбери, куда публиковать", "ti-info-circle"); return; }
+  const when = $("postMode").value === "at" ? $("postAt").value : "";
+  if ($("postMode").value === "at" && !when) { toast("Укажи время", "ti-info-circle"); return; }
+  const names = targets.map((t) => PLAT[t][0]).join(", ");
+  if (!(await ask("Опубликовать клип?", `${names}${when ? ", " + new Date(when).toLocaleString("ru", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ", сразу"}. Видео загрузится на площадки от твоего имени.`, "Опубликовать"))) return;
+  const r = await api("publish_clip", ED.folder, ED.c.id, targets, { title: $("postTitle").value.trim(), description: $("postDesc").value,
+    caption: $("postCap").value.trim(), when, privacy: $("postPrivacy").value });
+  if (r.error) { toast(r.error, "ti-alert-triangle", 7000); return; }
+  toast(when ? "Загружаю и ставлю в расписание" : "Загружаю на площадки", "ti-send");
+  pollPosts(true);
+};
+const PST = { pending: "в очереди", uploading: "загружаю", done: "опубликовано", scheduled: "в расписании", sent: "отправлено", error: "ошибка" };
+function drawPosts(posts) {
+  $("postList").innerHTML = posts.map((p) => {
+    const when = p.when ? new Date(p.when).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "сразу";
+    const ts = Object.entries(p.targets).map(([k, v]) => {
+      const n = (PLAT[k] || [k])[0], pr = v.state === "uploading" && v.progress ? " " + Math.round(v.progress * 100) + "%" : "";
+      const txt = `${n}: ${PST[v.state] || v.state}${pr}`;
+      return `<span class="pi-t ${v.state}" title="${esc(v.error || "")}">${v.url ? `<a href="#" data-link="${esc(v.url)}">${esc(txt)}</a>` : esc(txt)}</span>`;
+    }).join("");
+    const err = Object.values(p.targets).some((v) => v.state === "error");
+    return `<div class="post-item"><span class="pi-when">${esc(when)}</span>${ts}<span class="pi-x">${err ? `<button class="icon-btn" data-pretry="${p.id}" title="Ещё раз"><i class="ti ti-refresh"></i></button>` : ""}<button class="icon-btn" data-prm="${p.id}" title="Убрать из списка"><i class="ti ti-x"></i></button></span></div>`;
+  }).join("");
+}
+$("postList").addEventListener("click", async (e) => {
+  const r = e.target.closest("[data-pretry]"), x = e.target.closest("[data-prm]");
+  if (r) { await api("publish_retry", r.dataset.pretry); pollPosts(true); }
+  if (x) { await api("publish_remove", x.dataset.prm); pollPosts(true); }
+});
+function pollPosts(now) {
+  clearTimeout(POST.timer);
+  const tick = async () => {
+    if (!ED || !ED.c) return;
+    const file = ED.c.file, all = await api("publish_list");
+    const mine = all.filter((p) => p.file === file);
+    drawPosts(mine);
+    if (mine.some((p) => Object.values(p.targets).some((v) => v.state === "pending" || v.state === "uploading")))
+      POST.timer = setTimeout(tick, 2000);
+  };
+  if (now) tick(); else POST.timer = setTimeout(tick, 1500);
+}
