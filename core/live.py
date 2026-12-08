@@ -158,6 +158,185 @@ class TwitchChat(threading.Thread):
                         out.flush()
 
 
+# --- reading the live HLS ourselves: Twitch puts its ads into the stream ------------------------------------
+
+AD_CLASS = re.compile(r'CLASS="twitch-stitched-ad"|ID="stitched-ad', re.I)
+
+
+def _attrs(line):
+    return dict(re.findall(r'([A-Z0-9-]+)=("[^"]*"|[^,]*)', line.split(":", 1)[1] if ":" in line else ""))
+
+
+def _when(v):
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(v.strip('"').replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def parse_playlist(text, base):
+    """A media playlist → {"seq", "target", "end", "map", "segments": [{"seq", "url", "dur", "ad"}]}.
+    A master playlist → {"variants": [url, ...]} (best first, as the server lists them).
+    Ad segments: Twitch titles its own «live» and the ads otherwise (and marks them with a stitched-ad
+    DATERANGE); a playlist without titles has no ads we know of."""
+    from urllib.parse import urljoin
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if any(x.startswith("#EXT-X-STREAM-INF") for x in lines):
+        out, take = [], False
+        for x in lines:
+            if x.startswith("#EXT-X-STREAM-INF"):
+                take = True
+            elif take and not x.startswith("#"):
+                out.append(urljoin(base, x))
+                take = False
+        return {"variants": out}
+    seq, target, end, init, ads = 0, 2.0, False, None, []
+    segs, dur, title, pdt = [], 0.0, None, None
+    for x in lines:
+        if x.startswith("#EXT-X-MEDIA-SEQUENCE:"):
+            seq = int(x.split(":", 1)[1])
+        elif x.startswith("#EXT-X-TARGETDURATION:"):
+            target = float(x.split(":", 1)[1])
+        elif x.startswith("#EXT-X-ENDLIST"):
+            end = True
+        elif x.startswith("#EXT-X-MAP:"):
+            uri = _attrs(x).get("URI", "").strip('"')
+            init = urljoin(base, uri) if uri else None
+        elif x.startswith("#EXT-X-DATERANGE:") and AD_CLASS.search(x):
+            a = _attrs(x)
+            t0 = _when(a.get("START-DATE", ""))
+            if t0 is not None:
+                ads.append((t0, t0 + float(a.get("DURATION", "0").strip('"') or 0)))
+        elif x.startswith("#EXT-X-PROGRAM-DATE-TIME:"):
+            pdt = _when(x.split(":", 1)[1])
+        elif x.startswith("#EXTINF:"):
+            d, _, title = x[8:].partition(",")
+            dur = float(d or 0)
+        elif not x.startswith("#"):
+            ad = bool(title) and "live" not in title.lower()
+            if pdt is not None and any(a <= pdt + 0.01 < b for a, b in ads):
+                ad = True
+            segs.append({"seq": seq + len(segs), "url": urljoin(base, x), "dur": dur, "ad": ad})
+            title, pdt = None, (pdt + dur if pdt is not None else None)
+    return {"seq": seq, "target": target, "end": end, "map": init, "segments": segs}
+
+
+class HlsFeed(threading.Thread):
+    """Reads a live HLS playlist and writes its segments into `out` (ffmpeg's stdin), leaving out the ads.
+
+    Before the first real segment ads are just skipped (Twitch's ad at the start). An ad after real
+    segments ends the feed: the stream's timestamps jump over it, so the recorder starts a new run after
+    it, the way it does after a dropped connection. The feed also ends with the stream, after
+    `give_up` seconds without a playlist, or when `stop` is set; then `out` is closed (ffmpeg finishes)."""
+
+    def __init__(self, url, headers, out, stop=None, give_up=30.0):
+        super().__init__(daemon=True)
+        self.url, self.headers, self.out = url, dict(headers or {}), out
+        self.stop_ev = stop or threading.Event()
+        self.give_up = give_up
+        self.in_ad = False          # skipping an ad right now (for the page)
+        self.written = 0            # real segments written
+        self.skipped = 0            # ad segments left out
+        self.ended_by_ad = False
+        self.error = ""
+
+    def _get(self, url):
+        import urllib.request
+        h = {k: v for k, v in self.headers.items() if k.lower() != "accept-encoding"}
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=15) as r:
+            return r.read()
+
+    def _write(self, b):
+        self.out.write(b)
+        self.out.flush()
+
+    def run(self):
+        try:
+            self._run()
+        except (BrokenPipeError, OSError, ValueError) as e:
+            if not self.stop_ev.is_set():
+                self.error = str(e)
+        except Exception as e:
+            log_exc("live: hls")
+            self.error = str(e)
+        finally:
+            try:
+                self.out.close()
+            except OSError:
+                pass
+
+    def _run(self):
+        url, last, init_done, failed_since = self.url, None, None, None
+        while not self.stop_ev.is_set():
+            try:
+                pl = parse_playlist(self._get(url).decode("utf-8", "replace"), url)
+                failed_since = None
+            except Exception as e:
+                failed_since = failed_since or time.time()
+                if time.time() - failed_since > self.give_up:
+                    self.error = f"плейлист не отвечает: {e}"
+                    return
+                self.stop_ev.wait(2)
+                continue
+            if "variants" in pl:
+                if not pl["variants"]:
+                    self.error = "в плейлисте нет потоков"
+                    return
+                url = pl["variants"][0]
+                continue
+            segs = pl["segments"]
+            if last is None:   # join at the live edge, as a player does (a finished playlist: from its start)
+                last = segs[-4]["seq"] if len(segs) > 3 and not pl["end"] else (segs[0]["seq"] - 1 if segs else pl["seq"] - 1)
+            for sg in segs:
+                if sg["seq"] <= last or self.stop_ev.is_set():
+                    continue
+                last = sg["seq"]
+                if sg["ad"]:
+                    self.skipped += 1
+                    self.in_ad = True
+                    if self.written:
+                        self.ended_by_ad = True
+                        log("live: an ad in the stream: this run ends, the next one starts after it")
+                        return
+                    continue
+                self.in_ad = False
+                if pl["map"] and pl["map"] != init_done:
+                    self._write(self._get(pl["map"]))
+                    init_done = pl["map"]
+                self._write(self._get(sg["url"]))
+                self.written += 1
+            if pl["end"]:
+                return
+            self.stop_ev.wait(max(0.5, min(pl["target"], 6.0) / 2))
+
+
+def is_hls(url):
+    return bool(re.search(r"\.m3u8(\?|$)", url or "")) or "usher.ttvnw.net" in (url or "")
+
+
+def hls_sample(stream, out_mp4, s, seconds=14, wait=90):
+    """A short piece of a live stream for the setup window's preview, without the ads."""
+    cmd = [paths.ffmpeg(s), "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", "pipe:0",
+           "-t", str(seconds), "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", str(out_mp4)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            creationflags=NO_WINDOW)
+    stop = threading.Event()
+    feed = HlsFeed(stream["url"], stream.get("headers"), proc.stdin, stop)
+    feed.start()
+    try:
+        proc.wait(wait)
+    except subprocess.TimeoutExpired:
+        stop.set()
+        proc.kill()
+        raise RuntimeError("Twitch всё время показывает рекламу" if feed.skipped and not feed.written
+                           else "эфир не отдаёт картинку")
+    finally:
+        stop.set()
+    if proc.returncode != 0 or not Path(out_mp4).exists():
+        raise RuntimeError(feed.error or (proc.stderr.read().decode("utf-8", "replace")[-200:] if proc.stderr else ""))
+
+
 # --- the recording ----------------------------------------------------------------------------------------
 
 class Recorder:
@@ -172,6 +351,7 @@ class Recorder:
         self.pcm_file.touch()
         self.pieces = []
         self.proc = None
+        self.feed = None           # HlsFeed: our own reading of the HLS (ads left out), or None: ffmpeg reads it
         self.run_no = 0
         self.lock = threading.Lock()
 
@@ -186,13 +366,18 @@ class Recorder:
         offset = self.seconds()
         lst = self.rec / f"run{self.run_no:03d}.csv"
         lst.unlink(missing_ok=True)
-        cmd = [paths.ffmpeg(self.s), "-hide_banner", "-nostdin", "-loglevel", "error", "-rw_timeout", "20000000"]
-        if stream.get("headers"):
-            hdr = "".join(f"{k}: {v}\r\n" for k, v in stream["headers"].items() if k.lower() != "accept-encoding")
-            if hdr:
-                cmd += ["-headers", hdr]
-        cmd += ["-i", stream["url"],
-                "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy", "-f", "segment", "-segment_time", str(PIECE),
+        own = is_hls(stream["url"])
+        cmd = [paths.ffmpeg(self.s), "-hide_banner", "-nostdin", "-loglevel", "error"]
+        if own:
+            cmd += ["-i", "pipe:0"]
+        else:
+            cmd += ["-rw_timeout", "20000000"]
+            if stream.get("headers"):
+                hdr = "".join(f"{k}: {v}\r\n" for k, v in stream["headers"].items() if k.lower() != "accept-encoding")
+                if hdr:
+                    cmd += ["-headers", hdr]
+            cmd += ["-i", stream["url"]]
+        cmd += ["-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy", "-f", "segment", "-segment_time", str(PIECE),
                 "-segment_format", "mpegts", "-reset_timestamps", "1", "-segment_list", str(lst),
                 "-segment_list_type", "csv", "-segment_list_flags", "live",
                 str(self.rec / f"r{self.run_no:03d}_%05d.ts"),
@@ -204,6 +389,9 @@ class Recorder:
                          daemon=True).start()
         self._pump = threading.Thread(target=self._read_audio, args=(self.proc,), daemon=True)
         self._pump.start()
+        self.feed = HlsFeed(stream["url"], stream.get("headers"), self.proc.stdin) if own else None
+        if self.feed:
+            self.feed.start()
         self._list, self._offset, self._seen = lst, offset, 0
         log(f"live: recording run {self.run_no} from {offset:.1f}s")
 
@@ -243,11 +431,15 @@ class Recorder:
         p = self.proc
         if not p or p.poll() is not None:
             return
-        try:
-            p.stdin.write(b"q")
-            p.stdin.flush()
-        except OSError:
-            pass
+        if self.feed:   # the end of the input: ffmpeg finishes the last piece
+            self.feed.stop_ev.set()
+            self.feed.join(20)
+        else:
+            try:
+                p.stdin.write(b"q")
+                p.stdin.flush()
+            except OSError:
+                pass
         try:
             p.wait(15)
         except subprocess.TimeoutExpired:
@@ -257,7 +449,13 @@ class Recorder:
         self.poll()
 
     def error(self):
-        return (self._err[0] if getattr(self, "_err", None) else "").strip()
+        err = (self._err[0] if getattr(self, "_err", None) else "").strip()
+        if self.feed and self.feed.ended_by_ad:
+            return "реклама Twitch: запись продолжится после неё"
+        return err or (self.feed.error if self.feed else "")
+
+    def in_ad(self):
+        return bool(self.feed and self.feed.in_ad)
 
     def covered_until(self):
         with self.lock:
@@ -453,7 +651,7 @@ class LiveJob:
                 last_alive = time.time()
             elif time.time() - last_alive > 90:
                 raise RuntimeError("Трансляция не записывается: " + (self.rec.error()[-200:] or "нет данных"))
-            self.state.update(phase="rec", label="Идёт запись эфира",
+            self.state.update(phase="rec", label="Реклама на Twitch: жду, пока вернётся эфир" if self.rec.in_ad() else "Идёт запись эфира",
                               next=round(max(0.0, self.done_to + every - now)))
             if now - self.done_to >= every:
                 self._look(now)

@@ -93,3 +93,34 @@ class Requests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ads(unittest.TestCase):
+    PL = """#EXTM3U
+#EXT-X-TARGETDURATION:2
+#EXT-X-MEDIA-SEQUENCE:100
+#EXT-X-DATERANGE:ID="stitched-ad-1",CLASS="twitch-stitched-ad",START-DATE="2026-12-08T10:00:00.000Z",DURATION=4
+#EXT-X-PROGRAM-DATE-TIME:2026-12-08T10:00:00.000Z
+#EXTINF:2.000,Amazon|123
+a1.ts
+#EXTINF:2.000,
+a2.ts
+#EXTINF:2.000,live
+s1.ts
+#EXTINF:2.000,live
+s2.ts
+"""
+
+    def test_twitch_ads_are_marked(self):
+        pl = live.parse_playlist(self.PL, "http://h/x/index.m3u8")
+        self.assertEqual([s["ad"] for s in pl["segments"]], [True, True, False, False])
+        self.assertEqual(pl["segments"][2]["url"], "http://h/x/s1.ts")
+        self.assertEqual(pl["segments"][0]["seq"], 100)
+
+    def test_master_and_plain(self):
+        m = live.parse_playlist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nbest.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=0\nlow.m3u8\n", "http://h/a.m3u8")
+        self.assertEqual(m["variants"], ["http://h/best.m3u8", "http://h/low.m3u8"])
+        plain = live.parse_playlist("#EXTM3U\n#EXTINF:2.0,\ns.ts\n#EXT-X-ENDLIST\n", "http://h/a.m3u8")
+        self.assertFalse(plain["segments"][0]["ad"])
+        self.assertTrue(plain["end"])
+        self.assertTrue(live.is_hls("https://video-weaver.x.hls.ttvnw.net/v1/playlist/abc.m3u8"))

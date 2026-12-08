@@ -565,9 +565,8 @@ class Api:
             st["stage"] = "sample"
             out = d / f"sample_{st['tok']}.mp4"
             if mode == "live":
-                hdr = "".join(f"{k}: {v}\r\n" for k, v in (info.get("headers") or {}).items())
-                sources.run_ffmpeg([*(["-headers", hdr] if hdr else []), "-i", info["url"], "-t", "14", "-map", "0:v:0",
-                                    "-map", "0:a:0?", "-c", "copy", out], self._s)
+                live.hls_sample(info, out, self._s) if live.is_hls(info["url"]) else sources.run_ffmpeg(
+                    ["-i", info["url"], "-t", "14", "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", out], self._s)
             elif src["kind"] == "local":
                 # a small re-encoded piece: any file plays in the page
                 dur = src["duration"]
