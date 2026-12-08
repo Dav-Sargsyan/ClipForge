@@ -34,8 +34,9 @@ def _split_offset(clip, o, settings):
     return round(int(hashlib.md5(key.encode("utf-8")).hexdigest(), 16) % room / 10, 1)
 
 
-def prepare(clip, settings):
-    """The source size, the merged look and its layout; the split layout's background is fixed in the clip."""
+def prepare(clip, settings, animation=True, progress=None):
+    """The source size, the merged look and its layout. What the layout adds is fixed in the clip: the split
+    background and its start point; the satisfying animation (made now unless animation=False)."""
     seg = clip["seg_file"]
     _, W, H = probe_local(seg, settings)
     if not W or not H:
@@ -45,13 +46,36 @@ def prepare(clip, settings):
     if layout == "split":
         clip["split_file"] = compose.split_source(clip, o)
         clip.setdefault("split_offset", _split_offset(clip, o, settings))
+    if layout == "retention":
+        scene, seed, params = compose.ret_choice(clip, o)
+        dur = round(clip["end"] - clip["start"], 2)
+        size = (compose.OW, compose.bottom_h(o))
+        clip.update(ret_scene=scene, ret_seed=seed, ret_params=params)
+        old = clip.get("ret_file")
+        if animation:
+            from . import retention
+            clip["ret_file"] = retention.render(scene, params, seed, duration=dur, size=size,
+                                                ffmpeg=paths.ffmpeg(settings), encoder=_ret_encoder(settings),
+                                                progress=progress)
+        elif old and Path(old).is_file():
+            pass   # keep the one made before (the still may differ a little if the look changed)
     return W, H, o, layout
+
+
+def _ret_encoder(settings):
+    enc = settings.get("encoder", "auto")
+    return "nvenc" if enc == "nvenc" or (enc == "auto" and has_nvenc(settings)) else "x264"
 
 
 def render(clip, settings, out_mp4, progress=None, cancel=None):
     """clip: {"seg_file", "seg_start", "start", "end", "words", "layout", "facecam", "face_x", ...}"""
     out_mp4 = Path(out_mp4)
-    W, H, o, layout = prepare(clip, settings)
+    anim = compose.layout_of(clip, compose.options(clip, settings)) == "retention"
+    # with an animation to make: it takes the first half of the progress
+    W, H, o, layout = prepare(clip, settings, progress=(lambda p: progress(0.5 * p)) if anim and progress else None)
+    if anim and progress:
+        whole = progress
+        progress = lambda p: whole(0.5 + 0.5 * p)  # noqa: E731
     offset = max(0.0, clip["start"] - clip["seg_start"])
     dur = clip["end"] - clip["start"]
     sub_opts = subtitles.merge(o, clip.get("subs"))
@@ -74,8 +98,16 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
         venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", q, "-profile:v", "high"]
     af = f"loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.12,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
     tmp = out_mp4.with_name(out_mp4.stem + ".tmp.mp4")
+    if g.audio:
+        # the animation's clicks quietly under the stream's sound
+        k, vol = g.audio
+        g.chain(f"[0:a:0]anull[am0];[{k}:a]volume={vol:.2f}[am1];[am0][am1]amix=inputs=2:duration=first:"
+                f"normalize=0,{af}[aout]")
+        amap = ["-map", "[aout]"]
+    else:
+        amap = ["-map", "0:a:0?", "-af", af]
     args = [*g.input_args(), "-t", f"{dur:.3f}", "-filter_complex", g.filter(), "-map", f"[{v}]",
-            "-map", "0:a:0?", "-af", af, *venc, "-pix_fmt", "yuv420p",
+            *amap, *venc, "-pix_fmt", "yuv420p",
             "-r", "60" if _fps(clip["seg_file"], settings) > 40 else "30",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", tmp]
     run_ffmpeg(args, settings, dur, progress, cancel, cwd=str(out_mp4.parent))
@@ -105,7 +137,7 @@ def thumb(video, at, settings):
 
 def still(clip, settings, at, out_jpg, width=540):
     """One frame of the clip in its look, without subtitles: the page draws the subtitles live on top."""
-    W, H, o, layout = prepare(clip, settings)
+    W, H, o, layout = prepare(clip, settings, animation=False)
     g, v = compose.build(clip, settings, W, H, at, None, still_width=width)
     subprocess.run([paths.ffmpeg(settings), "-v", "error", "-y", *g.input_args(), "-filter_complex", g.filter(),
                     "-map", f"[{v}]", "-frames:v", "1", "-q:v", "3", str(out_jpg)],

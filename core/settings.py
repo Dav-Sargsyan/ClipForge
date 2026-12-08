@@ -37,6 +37,10 @@ DEFAULTS = {
     "split_share": 0.6,          # split layout: part of the height for the stream
     "split_zoom": 1.0,           # split layout: >1 zooms the stream in
     "split_x": 0.5,              # split layout: which part of the stream to keep, 0..1
+    "ret_scene": "random",       # retention layout: the satisfying animation (core/retention), "random" = per clip
+    "ret_random_params": True,   # each clip its own random parameters of the scene (a different look every time)
+    "ret_params": {},            # {scene id: {param: value}} when not random
+    "ret_volume": 0.25,          # its clicks under the stream's sound (0 = silent)
     "subtitles": True,
     # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
     "sub_style": "pop",

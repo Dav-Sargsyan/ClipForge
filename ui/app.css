@@ -355,7 +355,7 @@ video.src { width: 100%; aspect-ratio: 16/9; display: block; cursor: pointer; }
 .cut-nums b { color: var(--text); font-weight: 600; margin-left: 4px; }
 .cut-btns { display: flex; gap: 6px; }
 
-.layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.layouts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .layouts button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 10px; border-radius: var(--r-m); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 12.5px; font-weight: 600; transition: box-shadow .15s, color .15s, background .15s; }
 .layouts button:hover { color: var(--text); background: rgba(255, 255, 255, .02); }
 .layouts button.on { box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--text); background: var(--gold-soft); }
@@ -367,6 +367,17 @@ video.src { width: 100%; aspect-ratio: 16/9; display: block; cursor: pointer; }
 .lay-fu i { top: 15px; height: 16px; }
 .lay-sp i:nth-child(1) { top: 3px; height: 22px; } .lay-sp i:nth-child(2) { top: 27px; bottom: 3px; opacity: .3; border-radius: 2px 2px 6px 6px; }
 .layouts button.on .lay { color: var(--gold); }
+.lay-rt i:nth-child(1) { top: 3px; height: 22px; } .lay-rt i:nth-child(2) { top: 29px; left: 8px; right: 8px; height: 12px; border-radius: 50%; opacity: .45; }
+.ret-pick { display: flex; gap: 8px; align-items: center; }
+.ret-pick .select { flex: 1; max-width: 320px; }
+.ret-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.ret-card { position: relative; border-radius: var(--r-m); overflow: hidden; background: #0A0B0D; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.ret-card:hover { transform: translateY(-1px); }
+.ret-card.on { box-shadow: 0 0 0 2px var(--gold); }
+.ret-card canvas { display: block; width: 100%; aspect-ratio: 1080/960; }
+.ret-card span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; font-size: 11.5px; font-weight: 650; background: linear-gradient(transparent, rgba(8, 9, 11, .9)); }
+.ret-card.rand { display: grid; place-items: center; align-content: center; aspect-ratio: 1080/960; color: var(--muted); font-size: 12px; font-weight: 650; gap: 4px; }
+.ret-card.rand .ti { font-size: 24px; color: var(--gold); }
 .look-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; font-weight: 600; font-size: 13px; }
 .look-row > span { color: var(--muted); }
 .look-row > span:not(:first-child) { margin-left: 10px; }

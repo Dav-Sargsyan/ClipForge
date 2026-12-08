@@ -250,7 +250,7 @@
             <h3>Кадр</h3>
             <div class="row-s"><div><b>Раскладка</b><small>«Сама» ищет вебку на кадрах стрима</small></div>
               <div class="select"><select data-k="layout">
-                <option value="auto">Сама</option><option value="facecam">Вебка + игра</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option><option value="split">Стрим + фоновое видео снизу</option>
+                <option value="auto">Сама</option><option value="facecam">Вебка + игра</option><option value="blur">Кадр на размытом фоне</option><option value="crop">Обрезка по лицу</option><option value="full">Кадр с чёрными полями</option><option value="split">Стрим + фоновое видео снизу</option><option value="retention">Стрим + залипалка снизу</option>
               </select></div></div>
             <div class="row-s"><div><b>Формат</b><small>9:16 для Shorts, TikTok и Reels; 4:5 и 1:1 для ленты</small></div>
               <div class="select"><select data-k="format"><option value="9:16">9:16 — на весь экран</option><option value="4:5">4:5 — Instagram</option><option value="1:1">1:1 — квадрат</option></select></div></div>
@@ -261,6 +261,11 @@
             <div class="row-s"><div><b>Линия между частями</b><small>Толщина разделителя; цвет меняется у клипа в редакторе</small></div><div class="slider"><input data-k="sep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></div>
             <div class="row-s"><div><b>Фоновое видео</b><small id="splitInfo">Для раскладки «стрим + фоновое видео»: файл или папка (каждый клип возьмёт своё)</small></div>
               <div class="row-btns"><button class="btn quiet sm" id="splitFile"><i class="ti ti-file"></i>Файл</button><button class="btn quiet sm" id="splitDir"><i class="ti ti-folder"></i>Папка</button><button class="icon-btn hidden" id="splitClear" title="Убрать"><i class="ti ti-x"></i></button></div></div>
+            <div class="row-s"><div><b>Залипалка</b><small>Для раскладки «стрим + залипалка». Наведи на сцену, чтобы посмотреть; нажми, чтобы выбрать</small></div>
+              <div class="select"><select data-k="ret_scene" id="retSceneSel"></select></div></div>
+            <div class="ret-gallery" id="retGallery"></div>
+            <div class="row-s"><div><b>Каждому клипу свои параметры</b><small>Кольца, цвета, скорость в разумных пределах: клипы не похожи друг на друга</small></div><label class="switch"><input data-k="ret_random_params" type="checkbox"><span></span></label></div>
+            <div class="row-s"><div><b>Звук залипалки</b><small>Щелчки отскоков тихо под звуком стрима</small></div><div class="slider"><input data-k="ret_volume" data-fmt="pct" type="range" min="0" max="1" step="0.05"><output></output></div></div>
             <div class="row-s"><div><b>Доля стрима</b><small>Сколько экрана сверху занимает стрим в раскладке с фоновым видео</small></div><div class="slider"><input data-k="split_share" data-fmt="pct" type="range" min="0.3" max="0.8" step="0.01"><output></output></div></div>
           </section>
 
@@ -379,6 +384,7 @@
               <button data-l="crop"><span class="lay lay-cr"><i></i></span>Обрезка</button>
               <button data-l="full"><span class="lay lay-fu"><i></i></span>Чёрные поля</button>
               <button data-l="split"><span class="lay lay-sp"><i></i><i></i></span>Видео + фон</button>
+              <button data-l="retention"><span class="lay lay-rt"><i></i><i></i></span>Залипалка</button>
             </div>
             <div class="look-row">
               <span>Формат</span>
@@ -392,7 +398,11 @@
               <div class="crop-rect hidden" id="cropRect"></div>
             </div>
             <p class="note" id="lookHint"></p>
-            <div class="split-src only-split">
+            <div class="ret-pick only-ret">
+              <div class="select"><select id="lkRetScene"></select></div>
+              <button class="btn quiet sm" id="lkRetNew" title="Новые случайные параметры этой сцены"><i class="ti ti-dice-5"></i>Другая</button>
+            </div>
+            <div class="split-src only-splitvid">
               <i class="ti ti-movie"></i><span id="lkSplitName">Фон не выбран</span>
               <button class="btn quiet sm" id="lkSplitPick"><i class="ti ti-file-plus"></i>Другое видео</button>
             </div>
@@ -404,6 +414,7 @@
               <label class="only-facecam"><span>Сдвиг игры</span><div class="slider"><input id="lkGameX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
               <label class="only-crop"><span>Сдвиг обрезки</span><div class="slider"><input id="lkFaceX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
               <label class="only-split"><span>Сдвиг стрима</span><div class="slider"><input id="lkSplitX" data-fmt="shift" type="range" min="0" max="1" step="0.01"><output></output></div></label>
+              <label class="only-ret"><span>Звук залипалки</span><div class="slider"><input id="lkRetVol" data-fmt="pct" type="range" min="0" max="1" step="0.05"><output></output></div></label>
               <label class="only-seams"><span>Линия между</span><div class="slider"><input id="lkSep" data-fmt="px" type="range" min="0" max="16" step="1"><output></output></div></label>
             </div>
             <div class="look-row only-seams" id="lkSepColorRow">
@@ -454,6 +465,7 @@
   </div>
 </div>
 <div class="toast hidden" id="toast"><i class="ti ti-circle-check"></i><span></span><button class="toast-act hidden" id="toastAct"></button></div>
+<script src="retention/retention.js"></script>
 <script src="subs.js"></script>
 <script src="app.js"></script>
 </body>

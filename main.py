@@ -173,7 +173,7 @@ def start_media_server(get_roots, api=None):
             html = (paths.UI / "index.html").read_text(encoding="utf-8")
             return html.replace('<script src="app.js">', SHIM + '<script src="app.js">')
 
-        @app.get("/<name:re:[\\w./-]+\\.(js|css|png|svg|ico|woff2?)>")
+        @app.get("/<name:re:[\\w./-]+\\.(js|css|json|png|svg|ico|woff2?)>")
         def ui_file(name):
             if ".." in name:
                 bottle.abort(403)
@@ -929,7 +929,8 @@ def main():
             log_exc("drop handler")
     window.events.loaded += loaded
     window.events.closed += api._shutdown
-    webview.start(http_server=True, debug="--debug" in sys.argv)
+    # the icon from the start (otherwise the window shows pythonw.exe's until the page loads)
+    webview.start(http_server=True, debug="--debug" in sys.argv, icon=str(Path(ROOT) / "assets" / "clipforge.ico"))
     api._shutdown()
 
 

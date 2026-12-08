@@ -297,7 +297,7 @@ class Job:
             # what a render adds to its clip (the split background) is added now, one by one: project.json is
             # written from other threads while clips render
             for c in todo:
-                render.prepare(c, s)
+                render.prepare(c, s, animation=False)
         if workers == 1:
             for c in todo:
                 one(c)

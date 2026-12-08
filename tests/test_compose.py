@@ -61,6 +61,30 @@ class Compose(unittest.TestCase):
         s.update(kw)
         return s
 
+    def test_retention_layout(self):
+        """«Стрим + залипалка»: the animation is made for the clip (its length, the lower part's size), its
+        clicks are mixed in, the choice is fixed in the clip; a still doesn't wait for the animation."""
+        from core import retention
+        out = self.tmp / "ret.mp4"
+        c = self.clip(layout="retention")
+        s = self.settings(ret_scene="plinko", format="4:5", split_share=0.6, ret_volume=0.3)
+        render.render(c, s, out)
+        self.assertEqual(probe(out)[:2], (1080, 1350))
+        self.assertAlmostEqual(probe(out)[2], 3.0, delta=0.25)
+        self.assertEqual(c["ret_scene"], "plinko")
+        self.assertEqual(probe(c["ret_file"])[:2], (1080, 1350 - compose.even(1350 * 0.6)))
+        self.assertEqual(c["ret_params"], retention.resolve_params("plinko", c["ret_params"]))
+        again = compose.ret_choice(c, compose.options(c, s))
+        self.assertEqual(again, (c["ret_scene"], c["ret_seed"], c["ret_params"]))   # stays the same clip
+        # random scene: different clips may differ, the same clip always gets the same
+        a = compose.ret_choice({"id": "a", "seg_file": "x"}, {"ret_scene": "random"})
+        self.assertEqual(a, compose.ret_choice({"id": "a", "seg_file": "x"}, {"ret_scene": "random"}))
+        still = self.tmp / "ret.jpg"
+        c2 = self.clip(id="c09", layout="retention")
+        render.still(c2, s, 1.0, still, width=540)
+        self.assertTrue(still.exists())
+        self.assertNotIn("ret_file", c2)
+
     def test_parallel_render_and_resume(self):
         """pipeline.Job renders 2 clips at a time and, run again, renders only what is missing."""
         from core import pipeline

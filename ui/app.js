@@ -146,7 +146,8 @@ function showPage(name) {
   $("scroll").scrollTop = 0;
   if (name === "library") loadLibrary();
   if (name === "new") loadRecent();
-  if (name === "settings") { openSubStudio(); fillSmart(); }
+  if (name === "settings") { openSubStudio(); fillSmart(); buildRetGallery(); markRetGallery(); }
+  else for (const c of GAL.cards) c.stop();
 }
 document.querySelectorAll(".nav-item").forEach((b) => b.onclick = async () => {
   if (!$("editor").classList.contains("hidden")) { if (!(await closeEditor())) return; }
@@ -159,6 +160,7 @@ window.addEventListener("pywebviewready", async () => {
   INIT = await api("init");
   S = INIT.settings;
   loadSubFonts(INIT.fonts);
+  RetentionPreview.load("retention/scenes.json").then(() => fillRetSelect($("lkRetScene"), false)).catch((e) => console.warn("scenes", e));
   $("optClips").value = S.clips;
   setupWindow();
   fillSettings();
@@ -832,12 +834,14 @@ async function openEditor(folder, id) {
          sep: +(L.sep || 0), sep_color: L.sep_color || "#FFFFFF", split_share: +(L.split_share ?? 0.6),
          split_zoom: +(L.split_zoom ?? 1), split_x: +(L.split_x ?? 0.5), split_file: c.split_file || null,
          split_url: L.split_url || "", split_offset: +(c.split_offset || 0),
+         ret_scene: c.ret_scene || null, ret_seed: c.ret_seed || null, ret_params: c.ret_params || null,
+         ret_volume: +(L.ret_volume ?? 0.25),
          words: JSON.parse(JSON.stringify(c.words || [])), wordsEdited: false, frameFor: null, dirty: false };
   $("edTitle").value = c.title || "";
   $("edOut").src = c.url; $("edSrc").src = c.seg_url;
   $("edErr").classList.add("hidden"); $("edBusy").classList.add("hidden"); $("edSave").disabled = false;
   document.querySelector('#edTabs button[data-et="cut"]').click();
-  for (const [k, v] of [["lkCam", ED.cam_share], ["lkGameX", ED.game_x], ["lkFaceX", ED.face_x], ["lkCamW", ED.cam_width],
+  for (const [k, v] of [["lkCam", ED.cam_share], ["lkGameX", ED.game_x], ["lkFaceX", ED.face_x], ["lkCamW", ED.cam_width], ["lkRetVol", ED.ret_volume],
                         ["lkSplit", ED.split_share], ["lkSplitX", ED.split_x], ["lkSep", ED.sep]]) { $(k).value = v; paintRange($(k)); }
   $("pvSplit").src = ED.split_url || "";
   if (!ED.split_url) $("pvSplit").removeAttribute("src");
@@ -896,7 +900,8 @@ function pvDraw() {
   const v = $("pvSrc");
   const t = v.currentTime + ED.c.seg_start - ED.start;
   if (ED.layout === "split") syncSplit(t, !v.paused);
-  drawLayout($("pvCanvas"), v, ED.layout, lookChanges(), $("pvSplit"));
+  const bg = ED.layout === "retention" ? syncRet(t) : $("pvSplit");
+  drawLayout($("pvCanvas"), v, ED.layout, lookChanges(), bg);
   PV.sub.draw(t);
   pvTime();
 }
@@ -1002,17 +1007,22 @@ function setLayout(l) {
     crop: "В клип попадает выделенная полоса. Двигай её ползунком «Сдвиг обрезки».",
     full: "Весь кадр по центру, сверху и снизу чёрные поля.",
     split: "Стрим сверху, снизу фоновое видео (паркур, мыло, игра). Папку с видео выбирают в настройках: каждый клип берёт своё.",
+    retention: "Стрим сверху, снизу залипалка: физика с неоновым свечением, к концу клипа доходит до развязки. Сцену и звук выбирай ниже.",
   }[l];
   lookControls();
   drawLook();
 }
 // which controls the layout has, and their state
 function lookControls() {
-  const l = ED.layout, seams = l === "facecam" || l === "split";
+  const l = ED.layout, seams = l === "facecam" || l === "split" || l === "retention";
   document.querySelectorAll(".only-facecam").forEach((x) => x.classList.toggle("hidden", l !== "facecam"));
   document.querySelectorAll(".only-crop").forEach((x) => x.classList.toggle("hidden", l !== "crop"));
-  document.querySelectorAll(".only-split").forEach((x) => x.classList.toggle("hidden", l !== "split"));
+  const splitLike = l === "split" || l === "retention";
+  document.querySelectorAll(".only-split").forEach((x) => x.classList.toggle("hidden", !splitLike));
+  document.querySelectorAll(".only-splitvid").forEach((x) => x.classList.toggle("hidden", l !== "split"));
+  document.querySelectorAll(".only-ret").forEach((x) => x.classList.toggle("hidden", l !== "retention"));
   document.querySelectorAll(".only-seams").forEach((x) => x.classList.toggle("hidden", !seams));
+  if (l === "retention") { if (!ED.ret_scene) pickRet(S.ret_scene); $("lkRetScene").value = ED.ret_scene; }
   $("lkSepColorRow").classList.toggle("hidden", !seams || !ED.sep);
   $("lkZoom").value = l === "split" ? ED.split_zoom : ED.game_zoom; paintRange($("lkZoom"));
   document.querySelectorAll("#lkFormat .chip").forEach((b) => b.classList.toggle("on", b.dataset.v === ED.format));
@@ -1042,7 +1052,7 @@ function drawLook() {
   if (ED.layout === "crop" || ED.layout === "split") {
     // the part of the source that goes into the clip (compose: crop / _game_crop of the split's top)
     const img = $("frameImg"), W = img.naturalWidth || 1920, H = img.naturalHeight || 1080, OH = frameH(ED);
-    const split = ED.layout === "split";
+    const split = ED.layout === "split" || ED.layout === "retention";
     const bandH = split ? evenPx(OH * clampN(ED.split_share, 0.3, 0.8)) : OH;
     const z = split ? ED.split_zoom : ED.game_zoom, xc = split ? ED.split_x : ED.face_x;
     const [cw, ch, cx, cy] = gameCrop(W, H, Math.max(1, z), xc, 1080, bandH);
@@ -1074,6 +1084,77 @@ function drawLook() {
   });
 })();
 $("lkCam").addEventListener("input", (e) => { ED.cam_share = +e.target.value; dirty(); });
+// the satisfying animation of the clip: the same scene, seed and parameters as core/retention renders
+function sceneName(id) { return (RetentionPreview.scenes.find((s) => s.id === id) || {}).name || id; }
+function pickRet(scene, fresh = false) {
+  const ids = RetentionPreview.scenes.map((s) => s.id);
+  if (!ids.length) return;
+  if (!ids.includes(scene)) scene = ids[Math.floor(Math.random() * ids.length)];
+  ED.ret_scene = scene;
+  ED.ret_seed = fresh || !ED.ret_seed ? 1 + Math.floor(Math.random() * 2e9) : ED.ret_seed;
+  ED.ret_params = RetentionPreview.resolveParams(scene, S.ret_random_params !== false || fresh ? RetentionPreview.randomize(scene, ED.ret_seed)
+                                                                                         : ((S.ret_params || {})[scene] || {}));
+}
+const RET = { pv: null, key: "", canvas: document.createElement("canvas") };
+function syncRet(t) {
+  if (!ED.ret_scene || !RetentionPreview.scenes.length) return null;
+  const botH = 1080 * frameH(ED) / 1080 - evenPx(frameH(ED) * clampN(ED.split_share, 0.3, 0.8));
+  const w = 432, h = Math.round(w * botH / 1080), dur = ED.end - ED.start;
+  const key = [ED.ret_scene, ED.ret_seed, JSON.stringify(ED.ret_params), w, h, dur.toFixed(2)].join("|");
+  if (key !== RET.key || !RET.pv) {
+    RET.key = key;
+    try { RET.pv = new RetentionPreview(RET.canvas, ED.ret_scene, ED.ret_params, ED.ret_seed, { width: w, height: h, duration: dur }); }
+    catch (e) { RET.pv = null; return null; }
+  }
+  const pv = RET.pv;
+  t = Math.max(0, Math.min(dur - 0.01, t));
+  if (pv.time > t + 0.05) pv.restart();
+  for (let guard = 0; pv.time < t - 0.001 && guard < 2000; guard++) pv.advance(Math.min(0.1, t - pv.time));
+  return RET.canvas;
+}
+function fillRetSelect(sel, withRandom) {
+  sel.innerHTML = (withRandom ? `<option value="random">Случайная для каждого клипа</option>` : "") +
+    RetentionPreview.scenes.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+}
+$("lkRetScene").onchange = () => { pickRet($("lkRetScene").value, true); dirty(); };
+$("lkRetNew").onclick = () => { if (ED) { pickRet(ED.ret_scene, true); dirty(); } };
+$("lkRetVol").addEventListener("input", (e) => { ED.ret_volume = +e.target.value; dirty(); });
+
+// the gallery in the settings: every scene live on hover, click to choose
+const GAL = { cards: [], built: false };
+function buildRetGallery() {
+  if (GAL.built || !RetentionPreview.scenes.length) return;
+  GAL.built = true;
+  fillRetSelect($("retSceneSel"), true); $("retSceneSel").value = S.ret_scene || "random";
+  const g = $("retGallery");
+  const rand = el("div", "ret-card rand", '<i class="ti ti-dice-5"></i>Случайная');
+  rand.dataset.id = "random"; g.appendChild(rand);
+  for (const sc of RetentionPreview.scenes) {
+    const card = el("div", "ret-card", `<canvas></canvas><span>${esc(sc.name)}</span>`);
+    card.dataset.id = sc.id; card.title = sc.description || "";
+    g.appendChild(card);
+    const cv = card.querySelector("canvas"), seed = 7 + GAL.cards.length;
+    let pv = null;
+    const make = () => { if (!pv) { pv = new RetentionPreview(cv, sc.id, RetentionPreview.randomize(sc.id, seed), seed, { width: 270, height: 240, duration: 12, reseed: true }); for (let i = 0; i < 30; i++) pv.advance(0.1); } };
+    GAL.cards.push({ card, make: () => make(), play: () => { make(); pv.play(); }, stop: () => pv && pv.stop() });
+    card.onmouseenter = () => GAL.cards.find((x) => x.card === card).play();
+    card.onmouseleave = () => { if (card.dataset.id !== S.ret_scene) GAL.cards.find((x) => x.card === card).stop(); };
+  }
+  // the first frames appear one by one, not all at once
+  GAL.cards.forEach((c, i) => setTimeout(() => c.make(), 60 * i));
+  g.querySelectorAll(".ret-card").forEach((c) => c.onclick = async () => {
+    S.ret_scene = c.dataset.id; $("retSceneSel").value = S.ret_scene;
+    await api("save_settings", { ret_scene: S.ret_scene }); markRetGallery();
+    toast(c.dataset.id === "random" ? "Каждый клип возьмёт свою залипалку" : "Залипалка: " + sceneName(c.dataset.id), "ti-check", 1500);
+  });
+  $("retSceneSel").addEventListener("change", () => setTimeout(markRetGallery, 0));
+  markRetGallery();
+}
+function markRetGallery() {
+  document.querySelectorAll("#retGallery .ret-card").forEach((c) => c.classList.toggle("on", c.dataset.id === (S.ret_scene || "random")));
+  for (const c of GAL.cards) { if (c.card.dataset.id === S.ret_scene && $("page-settings").classList.contains("on")) c.play(); else c.stop(); }
+}
+
 $("lkZoom").addEventListener("input", (e) => { ED[ED.layout === "split" ? "split_zoom" : "game_zoom"] = +e.target.value; drawLook(); dirty(); });
 $("lkCamW").addEventListener("input", (e) => { ED.cam_width = +e.target.value; dirty(); });
 $("lkSplit").addEventListener("input", (e) => { ED.split_share = +e.target.value; drawLook(); dirty(); });
@@ -1093,7 +1174,8 @@ $("lkSplitPick").onclick = async () => {
 $("lkGameX").addEventListener("input", (e) => { ED.game_x = +e.target.value; dirty(); });
 $("lkFaceX").addEventListener("input", (e) => { ED.face_x = +e.target.value; drawLook(); dirty(); });
 const ED_LOOK = ["layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "format", "cam_pos", "cam_width",
-                 "sep", "sep_color", "split_share", "split_zoom", "split_x", "split_file"];
+                 "sep", "sep_color", "split_share", "split_zoom", "split_x", "split_file", "ret_scene", "ret_seed",
+                 "ret_params", "ret_volume"];
 function lookChanges() {
   const o = {};
   for (const k of ED_LOOK) if (ED[k] !== null && ED[k] !== undefined) o[k] = ED[k];

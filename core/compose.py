@@ -25,13 +25,16 @@ LAYOUTS = {
     "crop": "Обрезка",
     "full": "Чёрные поля",
     "split": "Видео + фон снизу",
+    "retention": "Стрим + залипалка",
 }
+SPLIT_LIKE = ("split", "retention")   # the stream on top, something below
 # what a clip may set for itself on top of the settings
 LOOK_KEYS = ("layout", "facecam", "face_x", "game_x", "cam_share", "game_zoom", "cam_pos", "cam_width",
              "sep", "sep_color", "format", "split_video", "split_file", "split_offset", "split_share", "split_zoom",
-             "split_x")
+             "split_x", "ret_scene", "ret_seed", "ret_params", "ret_file", "ret_volume")
 # what the channel memory keeps: the look without the things that belong to one clip
-CHANNEL_KEYS = tuple(k for k in LOOK_KEYS if k not in ("split_file", "split_offset", "game_x"))
+CHANNEL_KEYS = tuple(k for k in LOOK_KEYS if k not in ("split_file", "split_offset", "game_x", "ret_seed",
+                                                        "ret_params", "ret_file"))
 VIDEO_EXT = (".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v")
 
 
@@ -87,12 +90,39 @@ def layout_of(clip, o):
     return layout if layout in LAYOUTS else "blur"
 
 
+def ret_choice(clip, o):
+    """The satisfying animation of a clip: (scene, seed, params). Fixed in the clip once chosen; otherwise the
+    scene from the settings (or one picked by the clip, «random»), a seed of the clip, and the scene's
+    parameters from the settings or, with ret_random_params, random ones in sensible bounds."""
+    from . import retention
+    ids = retention.scene_ids()
+    key = f"{clip.get('seg_file', '')}|{clip.get('id', '')}"
+    h = int(hashlib.md5(key.encode("utf-8")).hexdigest(), 16)
+    scene = clip.get("ret_scene") or o.get("ret_scene") or "random"
+    if scene not in ids:
+        scene = ids[h % len(ids)]
+    seed = int(clip.get("ret_seed") or (h >> 8) % 2_000_000_000 + 1)
+    if clip.get("ret_params") and clip.get("ret_scene") == scene:
+        params = clip["ret_params"]
+    elif o.get("ret_random_params", True):
+        params = retention.randomize(scene, seed)
+    else:
+        params = (o.get("ret_params") or {}).get(scene) or {}
+    return scene, seed, retention.resolve_params(scene, params)
+
+
+def bottom_h(o):
+    """Height of the lower part of the split layouts."""
+    OH = out_size(o)[1]
+    return OH - even(OH * min(0.8, max(0.3, float(o.get("split_share", 0.6)))))
+
+
 def subtitle_y(layout, o):
     """Where the subtitles go when the look says «auto» (0..1 of the height)."""
     if layout == "facecam":
         cs = float(o.get("cam_share", 0.36))
         return 1 - cs - 0.07 if o.get("cam_pos") == "bottom" else cs + 0.09
-    if layout == "split":
+    if layout in SPLIT_LIKE:
         return float(o.get("split_share", 0.6))
     return 0.68
 
@@ -105,6 +135,7 @@ class Graph:
         self.W, self.H = src_w, src_h
         self.parts = []
         self._n = 0
+        self.audio = None     # an extra sound to mix in: (input index, volume)
 
     def tmp(self, prefix="t"):
         self._n += 1
@@ -170,13 +201,23 @@ def base(g, layout, o, clip=None):
         g.chain(f"[{cv}][{gv}]vstack=2[{out}]")
         return out, [cam_h]
 
-    if layout == "split":
+    if layout in SPLIT_LIKE:
         top_h = even(OH * min(0.8, max(0.3, float(o.get("split_share", 0.6)))))
         bot_h = OH - top_h
         sz = max(1.0, float(o.get("split_zoom", 1.0)))
         tw, th, tx, ty = _game_crop(W, H, sz, float(o.get("split_x", 0.5)), OW, top_h)
-        k = g.add_input(["-stream_loop", "-1", "-ss", f"{float(o.get('split_offset', 0)):.2f}",
-                         "-i", split_source(clip or {}, o)])
+        ret = (clip or {}).get("ret_file")
+        if layout == "split":
+            k = g.add_input(["-stream_loop", "-1", "-ss", f"{float(o.get('split_offset', 0)):.2f}",
+                             "-i", split_source(clip or {}, o)])
+        elif ret and Path(ret).is_file():
+            # the animation was made for this clip's length: its climax lands at the end
+            k = g.add_input(["-i", ret])
+            vol = float(o.get("ret_volume", 0.25) or 0)
+            if vol > 0:
+                g.audio = (k, vol)
+        else:   # a preview frame before the animation is made
+            k = g.add_input(["-f", "lavfi", "-i", f"color=c=0x101218:s={OW}x{bot_h}:r=30"])
         tv, bv = g.tmp("top"), g.tmp("bot")
         g.chain(f"[0:v]crop={tw}:{th}:{tx}:{ty},scale={OW}:{top_h}:flags=lanczos,setsar=1[{tv}]")
         g.chain(f"[{k}:v]scale={OW}:{bot_h}:force_original_aspect_ratio=increase,crop={OW}:{bot_h},"

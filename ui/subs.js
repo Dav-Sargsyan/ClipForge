@@ -175,7 +175,7 @@ function subDefaultY(layout, o = {}) {
     const cs = +o.cam_share || 0.36;
     return o.cam_pos === "bottom" ? 1 - cs - 0.07 : cs + 0.09;
   }
-  if (layout === "split") return +o.split_share || 0.6;
+  if (layout === "split" || layout === "retention") return +o.split_share || 0.6;
   return 0.68;
 }
 // → {OH, ops: [{s: [src x,y,w,h], d: [dst x,y,w,h], blur?, split?}], bg, black, seams} in the 1080 x OH picture
@@ -196,7 +196,7 @@ function layoutOps(layout, W, H, o) {
     }
     return { OH, ops, seams: [top ? camH : gameH] };
   }
-  if (layout === "split") {
+  if (layout === "split" || layout === "retention") {
     const topH = evenPx(OH * clampN(o.split_share ?? 0.6, 0.3, 0.8)), botH = OH - topH;
     const [tw, th, tx, ty] = gameCrop(W, H, Math.max(1, +o.split_zoom || 1), o.split_x ?? 0.5, OW, topH);
     return { OH, ops: [{ s: [tx, ty, tw, th], d: [0, 0, OW, topH] }, { split: true, d: [0, topH, OW, botH] }], seams: [topH] };
@@ -236,7 +236,9 @@ function drawLayout(canvas, src, layout, o, split) {
   for (const op of L.ops) {
     const [dx, dy, dw, dh] = op.d.map((v) => v * k);
     if (op.split) {
-      const sw = split && split.videoWidth, sh = split && split.videoHeight;
+      // the background: a <video> (split) or a <canvas> (the satisfying animation)
+      const sw = split && (split.videoWidth || (split.tagName === "CANVAS" ? split.width : 0));
+      const sh = split && (split.videoHeight || (split.tagName === "CANVAS" ? split.height : 0));
       if (!sw || !sh) { ctx.fillStyle = "#15181E"; ctx.fillRect(dx, dy, dw, dh); continue; }
       const s = Math.max(dw / sw, dh / sh), cw = dw / s, ch = dh / s;   // cover, centred
       ctx.drawImage(split, (sw - cw) / 2, (sh - ch) / 2, cw, ch, dx, dy, dw, dh);
