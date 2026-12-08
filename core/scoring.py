@@ -172,3 +172,220 @@ def title(ws, start, end, peak):
     if len(text) > 70:
         text = text[:70].rsplit(" ", 1)[0] + "…"
     return text[:1].upper() + text[1:]
+
+
+# --- smarter picking (2.0): speech meaning, picture, an optional language model, the user's taste ------
+#
+# Nothing above changes: features/combine/candidates/boundaries/word_score/title behave as before. The
+# functions below are called by the pipeline on top of them; with "smart_scoring": False smart_rank() and
+# pick() reproduce the old order and overlap rule exactly.
+
+from . import semantic  # noqa: E402  (semantic never imports scoring)
+
+SMART_DEFAULTS = {
+    "smart_scoring": True,       # False = the old ranking (base score + no-overlap rule only)
+    "smart_boundaries": True,    # clip edges on whole sentences (semantic.refine)
+    "w_semantic": 0.8,           # hooks, emotions, questions, numbers in the speech (semantic.analyze total 0..3)
+    "w_ad": -3.0,                # sponsor/promo reads (× ad share 0..1) when above ad_threshold
+    "ad_threshold": 0.5,
+    "ad_skip": 0.8,              # an ad share this high: never a clip
+    "topic_dedupe": 0.6,         # cosine of word stems above which two clips are "about the same"; 0 = off
+    "visual_signals": False,     # look at the picture around the top candidates (needs a readable video)
+    "visual_top": 12,            # how many candidates to look at
+    "w_visual": 0.6,             # scene cuts, motion, faces (video_signals.score total 0..2)
+    "llm_provider": "off",       # off | anthropic | openai | gemini
+    "llm_keys": {},              # {"anthropic": "...", "openai": "...", "gemini": "..."}
+    "llm_model": "",             # "" = the provider's default (llm.PROVIDERS)
+    "llm_base_url": "",          # "" = the provider's default (openai → http://localhost:11434/v1, Ollama)
+    "llm_timeout": 120,          # seconds per request
+    "llm_max_cands": 24,         # how many of the best candidates the model reads
+    "llm_boundaries": True,      # use the model's start/end when it is valid
+    "w_llm": 1.5,                # model verdict 0..1 → ±3 points at 1.5
+    "learn": True,               # tune weights per channel from 👍/👎, deleted, published, re-rendered
+    "w_learn": 1.0,              # learned "would keep" probability → ±1 point
+}
+WEIGHT_KEYS = ("w_loud", "w_laugh", "w_scream", "w_gun", "w_hype", "w_music", "w_chat", "w_words",
+               "w_semantic", "w_visual", "w_llm")
+SIGNAL_NAMES = {"loud": "громко", "laugh": "смех", "scream": "крики", "gun": "выстрелы", "hype": "овации",
+                "chat": "чат оживился"}
+
+
+def opt(s, key):
+    """A setting with the 2.0 default when settings.json does not have it yet."""
+    return s[key] if key in s and s[key] is not None else SMART_DEFAULTS[key]
+
+
+def tuned(s, channel=None):
+    """(settings with signal weights tuned to what the user keeps on this channel, human summary).
+    Use the returned settings for combine() so the peaks themselves follow the user's taste."""
+    if not channel or not opt(s, "learn"):
+        return s, ""
+    from . import learn
+    w = {k: opt(s, k) if k in SMART_DEFAULTS else s.get(k, 0.0) for k in WEIGHT_KEYS}
+    new, summary = learn.adjust(w, channel)
+    return dict(s, **new), summary
+
+
+def refine(ws, start, end, peak, s, duration):
+    """boundaries() result moved to whole sentences (when smart_boundaries is on)."""
+    if not opt(s, "smart_boundaries"):
+        return start, end
+    return semantic.refine(ws, start, end, peak, s, duration)
+
+
+def rescore(c, s, learn_model=None):
+    """c["score"] = the pipeline's score (kept in c["base_score"]) + the 2.0 signals; c["why"] = the points
+    each signal gave, {name: {"value", "points"}}. Safe to call again (always starts from base_score)."""
+    base = c.setdefault("base_score", c["score"])
+    why = {"base": {"value": round(base, 3), "points": round(base, 3)}}
+    if "words_score" in c:
+        why["words"] = {"value": c["words_score"], "points": round(s.get("w_words", 1.0) * c["words_score"], 3)}
+    total = base
+    sem = c.get("semantic")
+    if sem:
+        pts = opt(s, "w_semantic") * sem["total"]
+        why["semantic"] = {"value": sem["total"], "points": round(pts, 3)}
+        total += pts
+        if sem["ad"] >= opt(s, "ad_threshold"):
+            pts = opt(s, "w_ad") * sem["ad"]
+            why["ad"] = {"value": sem["ad"], "points": round(pts, 3)}
+            total += pts
+        if sem["ad"] >= opt(s, "ad_skip"):
+            c["skip"] = "реклама"
+    vis = c.get("visual")
+    if vis:
+        pts = opt(s, "w_visual") * vis["total"]
+        why["visual"] = {"value": vis["total"], "points": round(pts, 3)}
+        total += pts
+    v = c.get("llm")
+    if v and v.get("source") == "llm":
+        pts = opt(s, "w_llm") * (v["score"] - 0.5) * 4
+        why["llm"] = {"value": v["score"], "points": round(pts, 3)}
+        total += pts
+    c["why"] = why
+    if learn_model:
+        from . import learn
+        p = learn.predict(None, c, learn_model)
+        if p is not None:
+            pts = opt(s, "w_learn") * (p - 0.5) * 2
+            why["learn"] = {"value": round(p, 3), "points": round(pts, 3)}
+            total += pts
+    c["score"] = round(total, 3)
+    return c
+
+
+def why_text(c):
+    """«Почему выбран»: short Russian lines for the UI, strongest first."""
+    out = []
+    sig = c.get("signals") or {}
+    heard = [SIGNAL_NAMES[k] for k, v in sorted(sig.items(), key=lambda kv: -kv[1]) if k in SIGNAL_NAMES and v >= 1.0]
+    if heard:
+        out.append("слышно: " + ", ".join(heard[:3]))
+    if sig.get("music", 0) >= 1.5:
+        out.append("играет музыка — минус")
+    out += (c.get("semantic") or {}).get("reasons", [])
+    out += (c.get("visual") or {}).get("reasons", [])
+    v = c.get("llm")
+    if v and v.get("source") == "llm":
+        out.append(f"ИИ: {round(v['score'] * 10)}/10" + (f" — {v['reason']}" if v.get("reason") else ""))
+    elif v and v.get("error"):
+        out.append(f"ИИ недоступен ({v['error'][:60]}), оценка по правилам")
+    lr = (c.get("why") or {}).get("learn")
+    if lr:
+        out.append(f"похоже на клипы, которые ты оставляешь ({lr['value']:.0%})" if lr["value"] >= 0.5
+                   else f"на такие ты обычно ставишь 👎 ({1 - lr['value']:.0%})")
+    if c.get("skip"):
+        out.append(f"пропущен: {c['skip']}")
+    return out
+
+
+def _video_for(video, c):
+    return video(c) if callable(video) else video
+
+
+def smart_rank(cands, s, channel=None, video=None, cancel=None, progress=None):
+    """Score the transcribed candidates with every 2.0 signal; returns them best first.
+
+    cands: the pipeline's candidate dicts ({"peak", "start", "end", "words", "words_range", "score",
+    "signals", "title"}). Adds "base_score", "words_score", "semantic", "visual", "llm", "publish"
+    ({"hook", "title", "description", "hashtags"}), "why", "reasons", maybe "skip"; may move "start"/"end"
+    and "title" when the language model suggests better ones.
+    video: a path/URL ffmpeg can read with the same timeline as the candidates, or c → path, or None."""
+    if not opt(s, "smart_scoring"):
+        return sorted(cands, key=lambda c: -c["score"])
+    from . import llm
+    step = lambda p: progress(min(1.0, p)) if progress else None  # noqa: E731
+    for c in cands:
+        ws = c.get("words") or []
+        c["semantic"] = semantic.analyze(ws, c["start"], c["end"], c["peak"])
+        c["words_score"] = round(word_score(ws, max(c["start"], c["peak"] - 12), min(c["end"], c["peak"] + 8)), 3)
+        rescore(c, s)
+    step(0.1)
+
+    if video and opt(s, "visual_signals"):
+        from . import video_signals
+        top = sorted(cands, key=lambda c: -c["score"])[:int(opt(s, "visual_top"))]
+        for i, c in enumerate(top):
+            if cancel is not None and cancel.is_set():
+                break
+            src = _video_for(video, c)
+            sig = video_signals.safe_analyze(src, max(0.0, c["peak"] - 8), c["peak"] + 8, s) if src else None
+            if sig:
+                c["visual"] = video_signals.score(sig, c["peak"])
+                rescore(c, s)
+            step(0.1 + 0.3 * (i + 1) / len(top))
+
+    if llm.config(s):
+        top = sorted(cands, key=lambda c: -c["score"])[:int(opt(s, "llm_max_cands"))]
+        verdicts = llm.rank(top, s, cancel=cancel, progress=lambda p: step(0.4 + 0.5 * p))
+        for c, v in zip(top, verdicts):
+            c["llm"] = v
+            if v.get("source") == "llm":
+                if opt(s, "llm_boundaries") and v.get("bounds") == "llm":
+                    c["start"], c["end"] = v["start"], v["end"]
+                    c["semantic"] = semantic.analyze(c.get("words") or [], c["start"], c["end"], c["peak"])
+                if v.get("title"):
+                    c["title"] = v["title"]
+    step(0.9)
+
+    model = None
+    if channel and opt(s, "learn"):
+        from . import learn
+        model = learn.load(channel).get("model")
+    for c in cands:
+        rescore(c, s, model)
+        v = c.get("llm") or llm.local_verdict(c, s)
+        c["publish"] = {k: v.get(k) for k in ("hook", "title", "description", "hashtags")}
+        if c.get("title"):
+            c["publish"]["title"] = c["title"]
+        c["reasons"] = why_text(c)
+    step(1.0)
+    return sorted(cands, key=lambda c: -c["score"])
+
+
+def _free(c, chosen):
+    return all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in chosen)
+
+
+def pick(cands, want, s):
+    """The clips to make from ranked candidates: no overlaps (as before); with smart_scoring also no ad
+    reads and no two clips on the same topic (a repeat is used only if there are not enough others)."""
+    chosen = []
+    if not opt(s, "smart_scoring"):
+        for c in cands:
+            if _free(c, chosen):
+                chosen.append(c)
+            if len(chosen) >= want:
+                break
+        return chosen
+    pool = [c for c in cands if not c.get("skip")]
+    th = float(opt(s, "topic_dedupe") or 0)
+    first = semantic.dedupe(pool, th) if th > 0 else pool
+    for group in (first, pool):
+        for c in group:
+            if len(chosen) >= want:
+                break
+            if all(c is not o for o in chosen) and _free(c, chosen):
+                chosen.append(c)
+    chosen.sort(key=lambda c: -c["score"])
+    return chosen
