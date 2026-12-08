@@ -224,6 +224,29 @@
           </section>
 
           <section class="set-sec">
+            <h3>Умный отбор</h3>
+            <div class="row-s"><div><b>Смысл речи</b><small>Зацепки, эмоции, вопросы, числа; клип начинается и кончается целой фразой</small></div><label class="switch"><input data-k="smart_scoring" type="checkbox"><span></span></label></div>
+            <div class="row-s"><div><b>Вес смысла</b></div><div class="slider"><input data-k="w_semantic" type="range" min="0" max="2" step="0.1"><output></output></div></div>
+            <div class="row-s"><div><b>Пропускать рекламные вставки</b><small>Стример читает рекламу или промокод: такой кусок не станет клипом</small></div><div class="slider"><input data-k="w_ad" type="range" min="-6" max="0" step="0.5"><output></output></div></div>
+            <div class="row-s"><div><b>Не повторять тему</b><small>Два клипа про одно и то же: второй только если не хватает других</small></div><div class="slider"><input data-k="topic_dedupe" data-fmt="dedupe" type="range" min="0" max="0.9" step="0.05"><output></output></div></div>
+            <div class="row-s"><div><b>Смотреть на картинку</b><small>Смены сцен, движение, лица вокруг лучших моментов. Для файлов с диска; дольше на 1–2 минуты</small></div><label class="switch"><input data-k="visual_signals" type="checkbox"><span></span></label></div>
+            <div class="row-s"><div><b>Учиться на моих оценках</b><small>👍 и 👎 на клипах, удалённые и перемонтированные клипы подстраивают веса под канал</small></div><label class="switch"><input data-k="learn" type="checkbox"><span></span></label></div>
+            <div class="learn-list" id="learnList"></div>
+
+            <h4 class="sub-h">Нейросеть по ключу <small>не обязательно: без неё всё работает на своих правилах</small></h4>
+            <p class="sec-note">Перечитывает лучшие моменты, двигает границы к завязке и развязке, пишет зацепку, название, описание и хештеги. Отправляет только текст речи этих моментов.</p>
+            <div class="row-s"><div><b>Сервис</b></div>
+              <div class="select"><select data-k="llm_provider"><option value="off">Выключена</option><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI-совместимый (Ollama, LM Studio, OpenAI…)</option><option value="gemini">Gemini (Google)</option></select></div></div>
+            <div class="llm-opts" id="llmOpts">
+              <div class="row-s" id="llmKeyRow"><div><b>Ключ</b><small id="llmKeyNote">Хранится только на этом компьютере</small></div>
+                <div class="row-btns"><input type="password" id="llmKey" placeholder="вставь ключ" autocomplete="off"><button class="btn quiet sm" id="llmKeySave">Сохранить</button></div></div>
+              <div class="row-s"><div><b>Модель</b><small id="llmModelNote"></small></div><input type="text" data-k="llm_model" class="in-wide"></div>
+              <div class="row-s"><div><b>Адрес</b><small>Для своего сервера; пусто — по умолчанию</small></div><input type="text" data-k="llm_base_url" class="in-wide"></div>
+              <div class="row-s"><div><b>Проверка</b><small id="llmStatus">Нажми, чтобы проверить ключ и модель</small></div><button class="btn quiet sm" id="llmCheck"><i class="ti ti-plug-connected"></i>Проверить</button></div>
+            </div>
+          </section>
+
+          <section class="set-sec">
             <h3>Кадр</h3>
             <div class="row-s"><div><b>Раскладка</b><small>«Сама» ищет вебку на кадрах стрима</small></div>
               <div class="select"><select data-k="layout">
@@ -322,6 +345,7 @@
             <button data-et="cut" class="on"><i class="ti ti-scissors"></i>Обрезка</button>
             <button data-et="look"><i class="ti ti-layout-rows"></i>Кадр</button>
             <button data-et="subs"><i class="ti ti-badge-cc"></i>Субтитры</button>
+            <button data-et="info"><i class="ti ti-sparkles"></i>О клипе</button>
           </div>
 
           <div class="et on" id="et-cut">
@@ -390,6 +414,19 @@
               <button class="btn quiet sm" id="lookRemember"><i class="ti ti-bookmark"></i>Запомнить для канала</button>
               <button class="btn quiet sm" id="lookAll"><i class="ti ti-copy"></i>Применить ко всем клипам</button>
             </div>
+          </div>
+
+          <div class="et" id="et-info">
+            <div class="rate-row">
+              <span>Хороший клип?</span>
+              <button class="btn quiet sm" id="edLike"><i class="ti ti-thumb-up"></i>Да</button>
+              <button class="btn quiet sm" id="edDislike"><i class="ti ti-thumb-down"></i>Нет</button>
+              <small class="note">Оценки учат выбирать моменты для этого канала</small>
+            </div>
+            <h4 class="lines-h">Почему выбран</h4>
+            <ul class="why" id="edWhy"></ul>
+            <h4 class="lines-h">Для публикации <small id="edPubNote"></small></h4>
+            <div class="pub" id="edPub"></div>
           </div>
 
           <div class="et" id="et-subs">

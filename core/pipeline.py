@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, chat, compose, events, facecam, paths, presets, render, scoring, settings as cfg, sources,
-               transcribe)
+from . import (audio, chat, compose, events, facecam, learn, paths, presets, render, scoring, settings as cfg,
+               sources, transcribe)
 from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
 from .log import log, log_exc
 from .sources import Cancelled
@@ -139,7 +139,12 @@ class Job:
             if msgs:
                 chat_total, chat_funny = chat.activity(msgs, len(loud) - 1)
         f = scoring.features(loud, ev, chat_total, chat_funny)
-        score = scoring.combine(f, s)
+        channel = learn.channel_key(src)                  # None for local files
+        s_eff, learn_summary = scoring.tuned(s, channel)  # weights tuned to what the user keeps here
+        if learn_summary:
+            log(f"learned for {channel}: {learn_summary}")
+            self.state["learn_summary"] = learn_summary
+        score = scoring.combine(f, s_eff)
         if self.range:
             a, b = int(self.range[0]), int(self.range[1])
             score[:max(0, a)] = -1e9
@@ -159,23 +164,25 @@ class Job:
             cands = []
             for i, t in enumerate(peaks):
                 self.check()
-                self.part(i / len(peaks), f"момент {i + 1} из {len(peaks)}")
+                self.part(0.9 * i / len(peaks), f"момент {i + 1} из {len(peaks)}")
                 a = max(0.0, t - s["max_len"] - 3)
                 b = min(duration, t + s["max_len"] * 0.7)
                 ws = transcribe.words(audio.piece(pcm, a, b), a, lang, s)
                 start, end = scoring.boundaries(ws, t, s, duration)
+                start, end = scoring.refine(ws, start, end, t, s, duration)   # whole sentences
                 base = float(np.mean(score[int(start):int(end) + 1])) * 0.5 + float(score[t])
                 wsc = scoring.word_score(ws, max(start, t - 12), min(end, t + 8))
                 cands.append({"peak": t, "start": start, "end": end, "words": ws, "words_range": [a, b],
                               "score": round(base + s["w_words"] * wsc, 3), "title": scoring.title(ws, start, end, t),
                               "signals": {k: round(float(v[t]), 2) for k, v in f.items()}})
-            cands.sort(key=lambda c: -c["score"])
-            chosen = []
-            for c in cands:
-                if all(c["end"] <= o["start"] + 2 or c["start"] >= o["end"] - 2 for o in chosen):
-                    chosen.append(c)
-                if len(chosen) >= self.want:
-                    break
+            # meaning of the speech, ads, the picture, the language model (if a key is set), what was learned
+            self.state["detail"] = "оцениваю моменты"
+            transcribe.unload()   # the GPU memory for the picture analysis
+            cands = scoring.smart_rank(cands, s_eff, channel=channel,
+                                       video=src["path"] if src["kind"] == "local" else None,
+                                       cancel=self.cancel, progress=lambda p: self.part(0.9 + 0.1 * p))
+            self.check()
+            chosen = scoring.pick(cands, self.want, s_eff)
             log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
 
         self._ck_save(chosen=chosen)
@@ -344,7 +351,18 @@ def rerender(proj, clip_id, changes, s, progress=None):
         old.with_suffix(".ass").unlink(missing_ok=True)
     c["file"], c["thumb"], c["rendered"] = str(out), str(out.with_suffix(".jpg")), time.time()
     save_project(proj)
+    _learn(proj, c, "rerendered")
     return c
+
+
+def _learn(proj, c, event):
+    """A label for learning what the user keeps on this channel (core/learn.py). Never fails the caller."""
+    try:
+        ch = learn.channel_key(proj.get("source") or {})
+        if ch and c.get("peak") is not None:
+            learn.record(ch, c, event, project=proj.get("dir"))
+    except Exception:
+        log_exc("learn")
 
 
 def clear_work(src_work):

@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import compose, jobs, paths, presets, projects, render, settings as cfg, subtitles, update  # noqa: E402
+from core import compose, jobs, learn, llm, paths, presets, projects, render, settings as cfg, subtitles, update  # noqa: E402
 from core.log import log, log_exc  # noqa: E402
 
 APP_VERSION = paths.version()
@@ -213,8 +213,8 @@ def start_media_server(get_roots, api=None):
 # --- the API -------------------------------------------------------------------------------------
 
 LITE = ("id", "n", "title", "score", "peak", "start", "end", "seg_start", "seg_end", "layout", "signals", "file",
-        "rendered")
-FULL = LITE + tuple(k for k in compose.LOOK_KEYS if k != "layout") + ("subs", "words")
+        "rendered", "rating", "reasons")
+FULL = LITE + tuple(k for k in compose.LOOK_KEYS if k != "layout") + ("subs", "words", "publish")
 
 
 class Api:
@@ -239,6 +239,10 @@ class Api:
             threading.Thread(target=lambda: (time.sleep(4), self._upd.check()), daemon=True).start()
 
     # helpers
+    def _pub(self):
+        """The settings for the page: without the language model keys (llm_info shows them masked)."""
+        return {k: v for k, v in self._s.items() if k != "llm_keys"}
+
     def _roots(self):
         roots = [cfg.output_dir(self._s), str(paths.DATA), str(paths.FONTS)]
         sv = Path(self._s.get("split_video") or "")
@@ -286,7 +290,7 @@ class Api:
     def init(self):
         log("page loaded, api works")
         fonts = [dict(f, url=media_url(f["file"]) if f["file"] else "") for f in subtitles.fonts_info()]
-        return {"settings": self._s, "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
+        return {"settings": self._pub(), "defaults": cfg.DEFAULTS, "output": cfg.output_dir(self._s),
                 "presets": subtitles.PRESETS, "effects": subtitles.EFFECTS, "anims": subtitles.ANIMS,
                 "boxes": subtitles.BOXES, "fonts": fonts, "version": APP_VERSION,
                 "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()}}
@@ -334,15 +338,17 @@ class Api:
         return {"ok": True}
 
     def save_settings(self, changes):
-        self._s.update(changes or {})
+        changes = {k: v for k, v in (changes or {}).items() if k != "llm_keys"}   # keys: llm_set_key
+        self._s.update(changes)
         cfg.save(self._s)
         return {"ok": True, "output": cfg.output_dir(self._s)}
 
     def reset_settings(self):
-        keep = {"channels": self._s.get("channels", {}), "output_dir": self._s.get("output_dir", "")}
+        keep = {"channels": self._s.get("channels", {}), "output_dir": self._s.get("output_dir", ""),
+                "llm_keys": self._s.get("llm_keys", {})}
         self._s = {**cfg.DEFAULTS, **keep}
         cfg.save(self._s)
-        return self._s
+        return self._pub()
 
     # presets (core/presets.py)
     def presets(self):
@@ -368,20 +374,20 @@ class Api:
         before = dict(presets.capture(self._s), preset=self._s.get("preset", ""))
         self._s = presets.apply(self._s, pid)
         cfg.save(self._s)
-        return {"settings": self._s, "before": before}
+        return {"settings": self._pub(), "before": before}
 
     def preset_random(self):
         before = dict(presets.capture(self._s), preset=self._s.get("preset", ""))
         self._s.update(presets.random_values(self._s), preset="")
         cfg.save(self._s)
-        return {"settings": self._s, "before": before}
+        return {"settings": self._pub(), "before": before}
 
     def preset_restore(self, values):
         """Undo of apply / random: put the values back."""
         pid = (values or {}).get("preset", "")
         self._s.update(presets.clean(values), preset=pid)
         cfg.save(self._s)
-        return self._s
+        return self._pub()
 
     def preset_save(self, name, pid=None):
         """The current settings as a preset: a new one, or over one of your own."""
@@ -624,8 +630,70 @@ class Api:
 
     def delete_clip(self, folder, clip_id):
         proj = projects.load_project(folder)
+        c = next((c for c in proj["clips"] if c["id"] == clip_id), None)
+        if c:
+            self._learn(proj, c, "deleted")
         projects.delete_clip(proj, clip_id)
         return self._project_view(proj)
+
+    # smart picking: ratings teach it (core/learn.py), a language model by key (core/llm.py)
+    def _learn(self, proj, c, event):
+        try:
+            ch = learn.channel_key(proj.get("source") or {})
+            if ch and c.get("peak") is not None:
+                learn.record(ch, c, event, project=proj["dir"])
+        except Exception:
+            log_exc("learn")
+
+    def rate_clip(self, folder, clip_id, value):
+        """value: "like" | "dislike" | "" (take the rating back)."""
+        proj = projects.load_project(folder)
+        c = next(c for c in proj["clips"] if c["id"] == clip_id)
+        c["rating"] = value or ""
+        projects.save_project(proj)
+        self._learn(proj, c, value or "unrate")
+        return {"rating": c["rating"]}
+
+    def learn_info(self):
+        """What was learned per channel: {key: {"name", "kind", "samples", "labelled", "trained", "summary"}}."""
+        out = {}
+        for key, ch in self._channels().items():
+            k = learn.channel_key(key)
+            st = learn.stats(k)
+            if not st.get("samples"):
+                continue
+            from core import scoring   # numpy: only when the page asks
+            _, summary = scoring.tuned(dict(self._s, learn=True), k)
+            out[key] = dict(ch, **st, summary=summary)
+        return out
+
+    def learn_forget(self, key):
+        learn.forget(learn.channel_key(key))
+        return self.learn_info()
+
+    def llm_check(self, changes=None):
+        """«Проверить ключ»: the settings on the page (not saved yet) or the saved ones."""
+        s = dict(self._s, **(changes or {}))
+        try:
+            return llm.check(s)
+        except Exception as e:
+            return {"ok": False, "message": llm.mask(str(e))}
+
+    def llm_info(self):
+        """The model settings for the page: keys only as «есть / нет» and the last 4 characters."""
+        keys = self._s.get("llm_keys") or {}
+        return {"providers": llm.PROVIDERS,
+                "keys": {p: ("…" + k[-4:] if k else "") for p, k in keys.items()}}
+
+    def llm_set_key(self, provider, key):
+        keys = dict(self._s.get("llm_keys") or {})
+        if key:
+            keys[provider] = key.strip()
+        else:
+            keys.pop(provider, None)
+        self._s["llm_keys"] = keys
+        cfg.save(self._s)
+        return self.llm_info()
 
     # editing: one re-render at a time (NVENC on GeForce cards allows only a few sessions at once)
     def rerender(self, folder, clip_id, changes):

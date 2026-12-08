@@ -91,6 +91,7 @@ function rangeText(r, v) {
     case "x": return "×" + v.toFixed(2).replace(/0$/, "");
     case "pos": return v ? Math.round(v * 100) + "%" : "авто";
     case "px": return v ? v + " px" : "нет";
+    case "dedupe": return v ? "похожесть " + Math.round(v * 100) + "%" : "можно";
     case "shift": {
       const d = Math.round((v - 0.5) * 200);
       return d === 0 ? "центр" : (d < 0 ? "← " : "→ ") + Math.abs(d) + "%";
@@ -145,7 +146,7 @@ function showPage(name) {
   $("scroll").scrollTop = 0;
   if (name === "library") loadLibrary();
   if (name === "new") loadRecent();
-  if (name === "settings") openSubStudio();
+  if (name === "settings") { openSubStudio(); fillSmart(); }
 }
 document.querySelectorAll(".nav-item").forEach((b) => b.onclick = async () => {
   if (!$("editor").classList.contains("hidden")) { if (!(await closeEditor())) return; }
@@ -402,7 +403,15 @@ function clipCard(c, folder) {
       <span class="dur">${fmt(c.end - c.start)}</span>
     </div>
     <div class="t" title="${esc(c.title)}">${esc(c.title || "Клип " + c.n)}</div>
-    <div class="tags">${tags.map((s) => `<span>${s}</span>`).join("")}<span>${fmt(c.start)}</span></div>`;
+    <div class="tags">${tags.map((s) => `<span>${s}</span>`).join("")}<span>${fmt(c.start)}</span>
+      <div class="rate"><button data-r="like" class="${c.rating === "like" ? "on" : ""}" title="Хороший клип"><i class="ti ti-thumb-up"></i></button><button data-r="dislike" class="${c.rating === "dislike" ? "on" : ""}" title="Не то"><i class="ti ti-thumb-down"></i></button></div></div>`;
+  if (c.reasons && c.reasons.length) card.querySelector(".t").title = c.title + "\n\nПочему выбран:\n" + c.reasons.join("\n");
+  card.querySelectorAll(".rate button").forEach((b) => b.onclick = async () => {
+    const v = c.rating === b.dataset.r ? "" : b.dataset.r;
+    c.rating = (await api("rate_clip", folder, c.id, v)).rating;
+    card.querySelectorAll(".rate button").forEach((x) => x.classList.toggle("on", x.dataset.r === c.rating));
+    if (c.rating) toast(c.rating === "like" ? "Учту: такие моменты нравятся" : "Учту: такие моменты не нужны", "ti-sparkles", 1800);
+  });
   const media = card.querySelector(".media");
   let timer = null;
   media.onmouseenter = () => {
@@ -509,6 +518,75 @@ function fillSettings() {
     });
   });
 }
+// ---------- «О клипе»: why it was picked, texts for publishing, the rating ----------
+const PLATFORM = { tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram", vk: "VK" };
+function fillInfo(c) {
+  const why = c.reasons || [];
+  $("edWhy").innerHTML = why.length ? why.map((r) => `<li>${esc(r)}</li>`).join("") : "<li>Клип из нарезки старой версии: подробностей нет</li>";
+  const p = c.publish || {}, rows = [];
+  if (p.hook) rows.push(["Зацепка", p.hook]);
+  if (p.title || c.title) rows.push(["Название", p.title || c.title]);
+  if (p.description) rows.push(["Описание", p.description]);
+  for (const [k, n] of Object.entries(PLATFORM)) {
+    const tags = (p.hashtags || {})[k];
+    if (tags && tags.length) rows.push(["Хештеги " + n, (Array.isArray(tags) ? tags : [tags]).join(" ")]);
+  }
+  $("edPubNote").textContent = S.llm_provider && S.llm_provider !== "off" ? "" : "написано своими правилами; с нейросетью по ключу тексты лучше";
+  $("edPub").innerHTML = rows.map(([n, v], i) => `<div class="pub-row"><span>${esc(n)}</span><div>${esc(v)}</div><button class="icon-btn" data-i="${i}" title="Скопировать"><i class="ti ti-clipboard"></i></button></div>`).join("");
+  $("edPub").querySelectorAll("button").forEach((b) => b.onclick = () => { navigator.clipboard.writeText(rows[+b.dataset.i][1]).then(() => toast("Скопировано", "ti-clipboard-check", 1200)); });
+  showRating(c.rating || "");
+}
+function showRating(r) { $("edLike").classList.toggle("on", r === "like"); $("edDislike").classList.toggle("on", r === "dislike"); }
+for (const [id, v] of [["edLike", "like"], ["edDislike", "dislike"]]) $(id).onclick = async () => {
+  if (!ED) return;
+  const nv = ED.c.rating === v ? "" : v;
+  ED.c.rating = (await api("rate_clip", ED.folder, ED.c.id, nv)).rating;
+  showRating(ED.c.rating);
+};
+
+// ---------- smart picking settings: the language model by key, what was learned ----------
+async function fillSmart() {
+  const on = S.llm_provider && S.llm_provider !== "off";
+  $("llmOpts").classList.toggle("off", !on);
+  const info = await api("llm_info"), prov = info.providers[S.llm_provider] || {};
+  if (on) {
+    $("llmKeyNote").textContent = prov.key ? "Хранится только на этом компьютере" : "Для Ollama и LM Studio не нужен; для OpenAI и шлюзов — нужен";
+    $("llmKey").value = "";
+    $("llmKey").placeholder = info.keys[S.llm_provider] ? "ключ сохранён (" + info.keys[S.llm_provider] + ")" : "вставь ключ";
+    document.querySelector('[data-k="llm_model"]').placeholder = prov.model || "";
+    document.querySelector('[data-k="llm_base_url"]').placeholder = prov.base || "";
+    $("llmModelNote").textContent = "Пусто — " + (prov.model || "по умолчанию");
+  }
+  const L = await api("learn_info");
+  $("learnList").innerHTML = Object.entries(L).map(([k, x]) => `<div class="learn-item"><i class="ti ${KIND_ICON[x.kind] || "ti-link"}"></i><b>${esc(x.name)}</b>
+    <span>${esc(x.trained ? "подстроено: " + x.summary : x.summary || "оценок пока мало")} · оценок ${x.labelled}</span>
+    <button class="link" data-k="${esc(k)}">Забыть</button></div>`).join("");
+  $("learnList").querySelectorAll("button").forEach((b) => b.onclick = async () => {
+    if (!(await ask("Забыть оценки канала?", "Веса для этого канала вернутся к обычным.", "Забыть", true))) return;
+    await api("learn_forget", b.dataset.k); fillSmart();
+  });
+}
+document.querySelector('[data-k="llm_provider"]').addEventListener("change", () => setTimeout(fillSmart, 50));
+$("llmKeySave").onclick = async () => {
+  const k = $("llmKey").value.trim();
+  await api("llm_set_key", S.llm_provider, k);
+  toast(k ? "Ключ сохранён" : "Ключ удалён", "ti-key"); fillSmart();
+};
+$("llmCheck").onclick = async () => {
+  const st = $("llmStatus"), b = $("llmCheck");
+  st.className = ""; st.textContent = "Проверяю…"; b.disabled = true;
+  const typed = $("llmKey").value.trim();
+  if (typed) await api("llm_set_key", S.llm_provider, typed);
+  const r = await api("llm_check");
+  b.disabled = false;
+  st.className = r.ok ? "ok" : "bad";
+  let msg = r.message || "Не получилось";
+  if (/ConnectionError|10061|refused/i.test(msg)) msg = "Сервер не отвечает" + (S.llm_provider === "openai" ? ": запущен ли Ollama / LM Studio и верный ли адрес?" : ": проверь интернет и прокси");
+  else if (msg.length > 180) msg = msg.slice(0, 180) + "…";
+  st.textContent = r.ok ? `Работает: ${r.model || ""}${r.seconds ? ", ответ за " + (+r.seconds).toFixed(1) + " с" : ""}` : msg;
+  if (typed) fillSmart();
+};
+
 // ---------- presets (core/presets.py): the whole look in one named set ----------
 let PR = { list: [], current: "", channels: {} };
 const LAY_ICON = { facecam: "lay-fc", split: "lay-sp", crop: "lay-cr", full: "lay-fu", blur: "lay-bl", auto: "lay-bl" };
@@ -771,6 +849,7 @@ async function openEditor(folder, id) {
     dirty();
   });
   $("sbOn").checked = !!subs.subtitles; edDesigner.sync();
+  fillInfo(c);
   $("tlWords").dataset.for = "";
   $("pvSrc").src = c.seg_url;
   pvMode("final");

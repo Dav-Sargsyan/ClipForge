@@ -385,6 +385,30 @@ video.src { width: 100%; aspect-ratio: 16/9; display: block; cursor: pointer; }
 .look-sliders .slider { flex: 1; max-width: 210px; min-width: 0; gap: 10px; }
 .look-acts { display: flex; gap: 8px; }
 .row-btns { display: flex; gap: 6px; align-items: center; }
+.sub-h { font-size: 13.5px; margin: 20px 0 6px; }
+.sub-h small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+.in-wide { width: 300px; height: 34px; }
+#llmKey { width: 220px; height: 32px; font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: 8px; padding: 0 10px; }
+#llmKey:focus { outline: none; box-shadow: inset 0 0 0 1px var(--gold); }
+.llm-opts.off { display: none; }
+#llmStatus.ok { color: #7FD69B; } #llmStatus.bad { color: #F0A1A1; }
+.learn-list { display: flex; flex-direction: column; margin: 4px 0 6px; }
+.learn-item { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.learn-item b { font-weight: 600; white-space: nowrap; }
+.learn-item span { color: var(--muted); flex: 1; min-width: 0; }
+.rate-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.rate-row .btn.on { box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--gold); }
+.why { margin: 0; padding-left: 18px; color: var(--text); font-size: 13px; line-height: 1.6; }
+.why li::marker { color: var(--gold); }
+.pub { display: flex; flex-direction: column; gap: 8px; }
+.pub-row { display: grid; grid-template-columns: 110px 1fr 32px; gap: 10px; align-items: start; }
+.pub-row > span { color: var(--muted); font-size: 12.5px; padding-top: 8px; }
+.pub-row > div { padding: 7px 10px; border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; white-space: pre-wrap; user-select: text; min-height: 34px; }
+.clip .rate { margin-left: auto; display: flex; gap: 2px; }
+.clip .tags .rate span { display: none; }
+.clip .rate button { width: 24px; height: 22px; border-radius: 6px; color: var(--faint); display: grid; place-items: center; font-size: 14px; }
+.clip .rate button:hover { color: var(--text); background: var(--raised); }
+.clip .rate button.on { color: var(--gold); }
 
 .lines-h { font-size: 14px; margin-top: 6px; }
 .lines-h small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }

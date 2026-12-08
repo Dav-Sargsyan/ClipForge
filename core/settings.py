@@ -55,6 +55,27 @@ DEFAULTS = {
     "sub_effect": "pop",         # see subtitles.EFFECTS
     "sub_anim": "none",          # see subtitles.ANIMS
     "sub_pos": 0.0,              # 0 = automatic; otherwise vertical position 0..1
+    # smart picking (core/scoring.py SMART_DEFAULTS, core/semantic.py, core/llm.py, core/learn.py)
+    "smart_scoring": True,       # False = the old ranking
+    "smart_boundaries": True,    # clip edges on whole sentences
+    "w_semantic": 0.8,           # hooks, emotions, questions, numbers in the speech
+    "w_ad": -3.0,                # sponsor / promo reads
+    "ad_threshold": 0.5,
+    "ad_skip": 0.8,
+    "topic_dedupe": 0.6,         # two clips about the same: 0 = allow
+    "visual_signals": False,     # look at the picture around the best moments (local files)
+    "visual_top": 12,
+    "w_visual": 0.6,
+    "llm_provider": "off",       # off | anthropic | openai | gemini
+    "llm_keys": {},              # secret: never sent to the page (main.Api._pub)
+    "llm_model": "",
+    "llm_base_url": "",
+    "llm_timeout": 120,
+    "llm_max_cands": 24,
+    "llm_boundaries": True,
+    "w_llm": 1.5,
+    "learn": True,               # tune the weights per channel from ratings, deletions, re-renders
+    "w_learn": 1.0,
     "max_height": 1080,          # source quality to download
     "encoder": "auto",           # auto | nvenc | x264
     "auto_update": True,         # look for a new version on start
