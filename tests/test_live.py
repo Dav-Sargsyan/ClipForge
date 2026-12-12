@@ -124,3 +124,32 @@ s2.ts
         self.assertFalse(plain["segments"][0]["ad"])
         self.assertTrue(plain["end"])
         self.assertTrue(live.is_hls("https://video-weaver.x.hls.ttvnw.net/v1/playlist/abc.m3u8"))
+
+
+class Feed(unittest.TestCase):
+    """HlsFeed: ads are left out, an ad in the middle ends the run, the next run goes on after it."""
+
+    PL = ("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:10\n"
+          "#EXTINF:2.0,live\ns10.ts\n#EXTINF:2.0,live\ns11.ts\n#EXTINF:2.0,Amazon|1\ns12.ts\n"
+          "#EXTINF:2.0,Amazon|1\ns13.ts\n#EXTINF:2.0,live\ns14.ts\n#EXTINF:2.0,live\ns15.ts\n#EXT-X-ENDLIST\n")
+
+    def run_feed(self, after=None):
+        import io
+
+        class Out(io.BytesIO):
+            def close(self):
+                self.done = self.getvalue()
+
+        out = Out()
+        feed = live.HlsFeed("http://h/index.m3u8", {}, out, after=after)
+        feed._get = lambda url: self.PL.encode() if url.endswith(".m3u8") else url.rsplit("/", 1)[1].encode()
+        feed.run()
+        return feed, out.done
+
+    def test_ad_ends_the_run_and_the_next_goes_on(self):
+        feed, data = self.run_feed()
+        self.assertEqual(data, b"s10.tss11.ts")
+        self.assertTrue(feed.ended_by_ad)
+        feed2, data2 = self.run_feed(after=feed.last)
+        self.assertEqual(data2, b"s14.tss15.ts")
+        self.assertFalse(feed2.ended_by_ad)

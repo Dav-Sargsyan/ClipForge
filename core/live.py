@@ -230,7 +230,7 @@ class HlsFeed(threading.Thread):
     it, the way it does after a dropped connection. The feed also ends with the stream, after
     `give_up` seconds without a playlist, or when `stop` is set; then `out` is closed (ffmpeg finishes)."""
 
-    def __init__(self, url, headers, out, stop=None, give_up=30.0):
+    def __init__(self, url, headers, out, stop=None, give_up=30.0, after=None):
         super().__init__(daemon=True)
         self.url, self.headers, self.out = url, dict(headers or {}), out
         self.stop_ev = stop or threading.Event()
@@ -240,6 +240,7 @@ class HlsFeed(threading.Thread):
         self.skipped = 0            # ad segments left out
         self.ended_by_ad = False
         self.error = ""
+        self.last = after           # the last segment seen; a new run goes on after the one before it ended
 
     def _get(self, url):
         import urllib.request
@@ -267,7 +268,7 @@ class HlsFeed(threading.Thread):
                 pass
 
     def _run(self):
-        url, last, init_done, failed_since = self.url, None, None, None
+        url, init_done, failed_since = self.url, None, None
         while not self.stop_ev.is_set():
             try:
                 pl = parse_playlist(self._get(url).decode("utf-8", "replace"), url)
@@ -286,12 +287,14 @@ class HlsFeed(threading.Thread):
                 url = pl["variants"][0]
                 continue
             segs = pl["segments"]
-            if last is None:   # join at the live edge, as a player does (a finished playlist: from its start)
-                last = segs[-4]["seq"] if len(segs) > 3 and not pl["end"] else (segs[0]["seq"] - 1 if segs else pl["seq"] - 1)
+            if self.last is not None and segs and segs[-1]["seq"] < self.last - 10:
+                self.last = None   # the numbering started again: another broadcast
+            if self.last is None:   # join at the live edge, as a player does (a finished playlist: from its start)
+                self.last = segs[-4]["seq"] if len(segs) > 3 and not pl["end"] else (segs[0]["seq"] - 1 if segs else pl["seq"] - 1)
             for sg in segs:
-                if sg["seq"] <= last or self.stop_ev.is_set():
+                if sg["seq"] <= self.last or self.stop_ev.is_set():
                     continue
-                last = sg["seq"]
+                self.last = sg["seq"]
                 if sg["ad"]:
                     self.skipped += 1
                     self.in_ad = True
@@ -389,7 +392,8 @@ class Recorder:
                          daemon=True).start()
         self._pump = threading.Thread(target=self._read_audio, args=(self.proc,), daemon=True)
         self._pump.start()
-        self.feed = HlsFeed(stream["url"], stream.get("headers"), self.proc.stdin) if own else None
+        after = self.feed.last if self.feed else None   # after an ad: go on from where the last run stopped
+        self.feed = HlsFeed(stream["url"], stream.get("headers"), self.proc.stdin, after=after) if own else None
         if self.feed:
             self.feed.start()
         self._list, self._offset, self._seen = lst, offset, 0

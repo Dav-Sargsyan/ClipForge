@@ -225,7 +225,11 @@ def test_titles_hide_swears_with_the_subtitles():
     from core import censor
     c = {"title": "Блядь, ебаные долбоёбы", "publish": {"title": "Блядь, ебаные долбоёбы", "hook": "сука!", "description": "небо"}}
     censor.clean_clip(c, "first")
-    assert "Блядь" not in c["title"] and c["title"].startswith("Б")
+    assert "Блядь" not in c["title"] and c["title"].startswith("Б") and "долбоёбы" not in c["title"]
+    from core.projects import safe_name
+    assert safe_name("Б****, на") == "Б\uff0a\uff0a\uff0a\uff0a, на"
+    for ok in ("небо", "хлеб", "себе", "требовать", "уехал", "убийца"):
+        assert not censor.is_swear(ok), ok
     assert c["publish"]["hook"] == "с***!" and c["publish"]["description"] == "небо"
     d = {"title": "Блядь"}
     censor.clean_clip(d, "off")

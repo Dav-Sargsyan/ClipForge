@@ -19,7 +19,8 @@ STAGES = [  # (key, label, share of the progress bar)
 
 
 def safe_name(text, n=60):
-    text = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", text or "").strip(" .")
+    text = (text or "").replace("*", "\uff0a")   # «Б****» stays readable: «*» is not allowed in a file name
+    text = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", text).strip(" .")
     return re.sub(r"\s+", " ", text)[:n].strip() or "video"
 
 
