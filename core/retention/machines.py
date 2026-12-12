@@ -235,6 +235,9 @@ class Spiral(Scene):
             if self.collected >= self.total:
                 self.climax()
                 return
+        self.walls(w, dx, dy, d, phi, th_b, k)
+
+    def walls(self, w, dx, dy, d, phi, th_b, k):
         rp = self.b / TAU
         cphi, sphi = np.cos(phi), np.sin(phi)
         # outward normal of the spiral arm near the ball (tilted a little from the radius)

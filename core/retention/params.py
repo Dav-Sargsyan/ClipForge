@@ -51,7 +51,7 @@ COMMON = [
                                    ("custom", "Свой цвет")], "neon"),
     color_("color", "Свой цвет", "#D6B675"),
     select_("background", "Фон", [("solid", "Сплошной"), ("gradient", "Градиент"), ("grid", "Сетка"),
-                                  ("stars", "Звёзды")], "gradient"),
+                                  ("stars", "Звёзды"), ("city", "Ночной город")], "gradient"),
     color_("bg_color", "Цвет фона", "#07070C"),
     rng_("glow", "Свечение", 0, 2, 0.05, 1.0, rand=[0.6, 1.5]),
     rng_("trail", "Шлейф", 0, 0.95, 0.05, 0.45, rand=[0.0, 0.8]),

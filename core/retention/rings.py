@@ -33,8 +33,14 @@ class Escape(Scene):
             rng_("balls", "Шаров", 1, 5, 1, 1, rand=[1, 3]),
             rng_("grow", "Рост за удар", 0, 3, 0.1, 0, rand=[0, 0.6]),
             rng_("thick", "Толщина кольца", 2, 14, 1, 6, rand=[3, 9]),
+            bool_("gradient", "Цвет переходит по кольцам", False),
         ],
     }
+
+    def ring_color(self, i):
+        if self.p["gradient"] and self.n > 1:
+            return mix(self.col(0), self.col(1), i / (self.n - 1))
+        return self.col(i)
 
     def setup(self):
         p, s, r = self.p, self.s, self.rng
@@ -116,7 +122,7 @@ class Escape(Scene):
 
     def break_ring(self, i):
         a, gap = self.ring_angle(i), self.gap()
-        self.shatter_arc(self.cx, self.cy, self.R[i], a + gap / 2, a + TAU - gap / 2, self.col(i), self.th,
+        self.shatter_arc(self.cx, self.cy, self.R[i], a + gap / 2, a + TAU - gap / 2, self.ring_color(i), self.th,
                          260 * self.s, self.ring_dir(i) * self.spin)
         self.emit("break", 0.55 + 0.45 * (i + 1) / self.n)
         self.k += 1
@@ -135,9 +141,9 @@ class Escape(Scene):
         gap = self.gap()
         for i in range(self.k, self.n):
             a = self.ring_angle(i)
-            cv.arc(self.cx, self.cy, self.R[i], a + gap / 2, a + TAU - gap / 2, self.col(i), self.th)
+            cv.arc(self.cx, self.cy, self.R[i], a + gap / 2, a + TAU - gap / 2, self.ring_color(i), self.th)
         for b in self.balls:
-            c = self.col(b[5] + 2)
+            c = WHITE if self.p["gradient"] else self.col(b[5] + 2)
             cv.circle(b[0], b[1], b[4], c)
             cv.circle(b[0], b[1], b[4] * 0.55, mix(c, WHITE, 0.7))
         self.fx.draw(cv, self.t)

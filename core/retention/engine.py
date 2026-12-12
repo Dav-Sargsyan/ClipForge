@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import falling, glass, machines, params as P, rings, sound
+from . import arena, falling, glass, machines, params as P, rings, sound
 from .canvas import Canvas
 from .rng import Rng
 
@@ -19,7 +19,8 @@ NO_WINDOW = 0x08000000
 
 CLASSES = [rings.Escape, falling.Multiply, machines.Breaker, rings.Lasers, rings.Comet, rings.Duplicator,
            falling.Spikes, machines.Spiral, falling.Plinko, falling.Race, rings.Snake, falling.Hourglass,
-           falling.ColorSort, glass.Glass, glass.Strings, glass.MultiRim, glass.Grow, glass.GlassGates]
+           falling.ColorSort, glass.Glass, glass.Strings, glass.MultiRim, glass.Grow, glass.GlassGates,
+           arena.Duel, arena.Erode, arena.Bricks, arena.HexSpiral]
 BY_ID = {c.META["id"]: c for c in CLASSES}
 SCENES = [dict(c.META, params=P.all_params(c.META)) for c in CLASSES]
 

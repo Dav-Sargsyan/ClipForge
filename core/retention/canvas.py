@@ -48,6 +48,21 @@ def make_background(W, H, p, palette, seed):
             b = 60 + 140 * rng.random()
             rad = 1 if rng.random() < 0.85 else 2
             cv2.circle(img, (x, y), rad, (b, b, b * 1.05), -1, cv2.LINE_AA)
+    elif kind == "city":   # haze low over the horizon and the dark outline of a city in front of it
+        y = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+        img = img + (np.clip((y - 0.45) / 0.55, 0, 1) * 34.0 + tint * 0.04)
+        rng = Rng(seed ^ 0x51ED270B)
+        dark = tuple(float(v) * 0.5 for v in base)
+        x = -rng.random() * 40 * s
+        while x < W:
+            w = (22 + 50 * rng.random()) * s
+            h = H * (0.07 + 0.26 * rng.random() ** 1.6)
+            cv2.rectangle(img, (int(x), int(H - h)), (int(x + w), H), dark, -1)
+            if rng.random() < 0.22:   # a spire
+                sx = x + w / 2
+                cv2.fillPoly(img, [np.array([[int(sx - w * 0.18), int(H - h)], [int(sx + w * 0.18), int(H - h)],
+                                             [int(sx), int(H - h - h * 0.35)]], np.int32)], dark, cv2.LINE_AA)
+            x += w + rng.random() * 6 * s
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
@@ -104,6 +119,16 @@ class Canvas:
             cv2.fillPoly(self.layer, [a], _bgr(c), cv2.LINE_AA, SHIFT)
         else:
             cv2.polylines(self.layer, [a], closed, _bgr(c), max(1, int(round(th))), cv2.LINE_AA, SHIFT)
+
+    def polys(self, pts, c, fill=True, th=1):
+        """Many polygons of one colour at once: pts is an (N, K, 2) array."""
+        if len(pts) == 0:
+            return
+        a = list(np.round(np.asarray(pts, np.float64) * ONE).astype(np.int32))
+        if fill:
+            cv2.fillPoly(self.layer, a, _bgr(c), cv2.LINE_AA, SHIFT)
+        else:
+            cv2.polylines(self.layer, a, True, _bgr(c), max(1, int(round(th))), cv2.LINE_AA, SHIFT)
 
     def rect(self, x0, y0, x1, y1, c, fill=True, th=2):
         self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], c, fill, th)
