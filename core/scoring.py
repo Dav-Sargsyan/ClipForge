@@ -252,6 +252,8 @@ def rescore(c, s, learn_model=None):
             total += pts
         if sem["ad"] >= opt(s, "ad_skip"):
             c["skip"] = "реклама"
+    if s.get("skip_casino") and semantic.casino(c.get("words") or [], c["start"], c["end"]):
+        c["skip"] = "казино"
     vis = c.get("visual")
     if vis:
         pts = opt(s, "w_visual") * vis["total"]

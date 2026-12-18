@@ -1,9 +1,42 @@
 {
- "version": 1,
+ "version": 3,
  "phys_hz": 120,
  "rate_min": 0.7,
  "rate_max": 1.4,
  "palettes": {
+  "soft": [
+   "#2FD9C0",
+   "#F0616D",
+   "#5B8CFF",
+   "#F2B84B",
+   "#A07CF5",
+   "#E8ECF2"
+  ],
+  "tide": [
+   "#62E6C6",
+   "#4C43D6",
+   "#3FA7E0",
+   "#8A6BF2",
+   "#2FD9C0",
+   "#E8ECF2"
+  ],
+  "ember": [
+   "#FFFFFF",
+   "#B5171D",
+   "#3FD6C0",
+   "#F0616D",
+   "#F2B84B",
+   "#E8ECF2"
+  ],
+  "glass": [
+   "#2FD9C0",
+   "#E2141A",
+   "#1F5272",
+   "#37E0A0",
+   "#8A6BF2",
+   "#F0508C",
+   "#F2C14E"
+  ],
   "neon": [
    "#FF2E88",
    "#00E5FF",
@@ -52,6 +85,12 @@
    "#FFE600",
    "#7B61FF"
   ],
+  "laser": [
+   "#C81EBE",
+   "#12C4C8",
+   "#3CD21E",
+   "#F0A018"
+  ],
   "rainbow": [
    "#FF3B3B",
    "#FF9F1C",
@@ -62,181 +101,444 @@
    "#D45BFF"
   ]
  },
+ "icons": [
+  {
+   "id": "bolt",
+   "name": "Молния",
+   "disc": [
+    255,
+    196,
+    0
+   ],
+   "ink": [
+    28,
+    26,
+    34
+   ],
+   "shapes": [
+    [
+     "poly",
+     "0.200,-1.000 -0.620,0.160 -0.060,0.160 -0.220,1.000 0.620,-0.260 0.060,-0.260",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "crown",
+   "name": "Корона",
+   "disc": [
+    104,
+    36,
+    168
+   ],
+   "ink": [
+    255,
+    208,
+    56
+   ],
+   "shapes": [
+    [
+     "poly",
+     "-0.780,0.620 -0.920,-0.420 -0.420,0.040 0.000,-0.740 0.420,0.040 0.920,-0.420 0.780,0.620",
+     1
+    ],
+    [
+     "dot",
+     0,
+     -0.78,
+     0.13,
+     1
+    ],
+    [
+     "dot",
+     -0.92,
+     -0.46,
+     0.11,
+     1
+    ],
+    [
+     "dot",
+     0.92,
+     -0.46,
+     0.11,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "star",
+   "name": "Звезда",
+   "disc": [
+    22,
+    74,
+    196
+   ],
+   "ink": [
+    255,
+    255,
+    255
+   ],
+   "shapes": [
+    [
+     "poly",
+     "0.000,-0.940 0.259,-0.296 0.951,-0.249 0.418,0.196 0.588,0.869 0.000,0.500 -0.588,0.869 -0.418,0.196 -0.951,-0.249 -0.259,-0.296",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "heart",
+   "name": "Сердце",
+   "disc": [
+    246,
+    246,
+    250
+   ],
+   "ink": [
+    228,
+    26,
+    58
+   ],
+   "shapes": [
+    [
+     "poly",
+     "0.000,-0.286 0.005,-0.320 0.038,-0.412 0.117,-0.529 0.250,-0.630 0.423,-0.680 0.611,-0.657 0.780,-0.562 0.898,-0.411 0.940,-0.229 0.898,-0.039 0.780,0.144 0.611,0.314 0.423,0.473 0.250,0.622 0.118,0.758 0.038,0.870 0.005,0.945 0.000,0.971 -0.005,0.945 -0.038,0.870 -0.118,0.758 -0.250,0.622 -0.423,0.473 -0.611,0.314 -0.780,0.144 -0.898,-0.039 -0.940,-0.229 -0.898,-0.411 -0.780,-0.562 -0.611,-0.657 -0.423,-0.680 -0.250,-0.630 -0.117,-0.529 -0.038,-0.412 -0.005,-0.320",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "moon",
+   "name": "Луна",
+   "disc": [
+    26,
+    30,
+    66
+   ],
+   "ink": [
+    252,
+    226,
+    140
+   ],
+   "shapes": [
+    [
+     "poly",
+     "0.566,-0.725 0.434,-0.811 0.289,-0.873 0.135,-0.910 -0.022,-0.920 -0.179,-0.902 -0.331,-0.858 -0.473,-0.789 -0.601,-0.697 -0.711,-0.584 -0.800,-0.454 -0.866,-0.310 -0.906,-0.157 -0.920,-0.000 -0.906,0.157 -0.866,0.310 -0.800,0.454 -0.711,0.584 -0.601,0.697 -0.473,0.789 -0.331,0.858 -0.179,0.902 -0.022,0.920 0.135,0.910 0.289,0.873 0.434,0.811 0.566,0.725 0.522,0.682 0.405,0.699 0.287,0.696 0.171,0.675 0.060,0.634 -0.043,0.577 -0.135,0.503 -0.214,0.415 -0.277,0.315 -0.324,0.206 -0.351,0.092 -0.360,-0.026 -0.349,-0.144 -0.319,-0.258 -0.271,-0.366 -0.206,-0.465 -0.126,-0.551 -0.033,-0.624 0.071,-0.680 0.183,-0.718 0.300,-0.737 0.418,-0.738 0.534,-0.719",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "skull",
+   "name": "Череп",
+   "disc": [
+    18,
+    18,
+    22
+   ],
+   "ink": [
+    238,
+    238,
+    242
+   ],
+   "shapes": [
+    [
+     "dot",
+     0,
+     -0.2,
+     0.74,
+     1
+    ],
+    [
+     "poly",
+     "-0.420,0.300 0.420,0.300 0.380,0.900 -0.380,0.900",
+     1
+    ],
+    [
+     "dot",
+     -0.3,
+     -0.14,
+     0.2,
+     0
+    ],
+    [
+     "dot",
+     0.3,
+     -0.14,
+     0.2,
+     0
+    ],
+    [
+     "poly",
+     "0.000,0.100 0.120,0.320 -0.120,0.320",
+     0
+    ],
+    [
+     "poly",
+     "-0.160,0.580 -0.100,0.580 -0.100,0.920 -0.160,0.920",
+     0
+    ],
+    [
+     "poly",
+     "0.100,0.580 0.160,0.580 0.160,0.920 0.100,0.920",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "flame",
+   "name": "Огонь",
+   "disc": [
+    196,
+    20,
+    30
+   ],
+   "ink": [
+    255,
+    202,
+    44
+   ],
+   "shapes": [
+    [
+     "poly",
+     "0.098,-0.895 0.122,-0.785 0.159,-0.681 0.206,-0.584 0.265,-0.492 0.335,-0.407 0.400,-0.320 0.460,-0.230 0.515,-0.138 0.565,-0.043 0.604,0.050 0.631,0.140 0.647,0.227 0.653,0.313 0.646,0.396 0.629,0.479 0.600,0.560 0.560,0.640 0.514,0.711 0.461,0.774 0.402,0.828 0.338,0.873 0.270,0.909 0.200,0.936 0.127,0.955 0.052,0.965 -0.024,0.965 -0.101,0.955 -0.180,0.935 -0.260,0.905 -0.334,0.866 -0.401,0.819 -0.463,0.763 -0.517,0.697 -0.562,0.629 -0.597,0.556 -0.623,0.480 -0.637,0.400 -0.643,0.320 -0.637,0.240 -0.623,0.160 -0.598,0.080 -0.566,0.004 -0.529,-0.069 -0.485,-0.138 -0.435,-0.202 -0.394,-0.231 -0.361,-0.224 -0.338,-0.180 -0.322,-0.100 -0.300,-0.054 -0.270,-0.041 -0.232,-0.062 -0.188,-0.118 -0.150,-0.184 -0.120,-0.261 -0.098,-0.350 -0.082,-0.450 -0.064,-0.554 -0.041,-0.661 -0.015,-0.772 0.015,-0.887 0.044,-0.946 0.071,-0.949",
+     1
+    ],
+    [
+     "poly",
+     "0.115,0.235 0.165,0.325 0.200,0.410 0.220,0.490 0.225,0.565 0.215,0.635 0.195,0.695 0.165,0.745 0.125,0.785 0.075,0.815 0.025,0.829 -0.025,0.826 -0.075,0.807 -0.125,0.772 -0.163,0.730 -0.188,0.680 -0.200,0.623 -0.200,0.558 -0.185,0.486 -0.155,0.409 -0.110,0.325 -0.050,0.235 0.007,0.190 0.062,0.190",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "ghost",
+   "name": "Призрак",
+   "disc": [
+    70,
+    44,
+    150
+   ],
+   "ink": [
+    250,
+    250,
+    255
+   ],
+   "shapes": [
+    [
+     "poly",
+     "-0.700,-0.200 -0.689,-0.322 -0.658,-0.439 -0.606,-0.550 -0.536,-0.650 -0.450,-0.736 -0.350,-0.806 -0.239,-0.858 -0.122,-0.889 -0.000,-0.900 0.122,-0.889 0.239,-0.858 0.350,-0.806 0.450,-0.736 0.536,-0.650 0.606,-0.550 0.658,-0.439 0.689,-0.322 0.700,-0.200 0.700,0.850 0.470,0.600 0.240,0.850 0.000,0.600 -0.240,0.850 -0.470,0.600 -0.700,0.850",
+     1
+    ],
+    [
+     "dot",
+     -0.25,
+     -0.2,
+     0.14,
+     0
+    ],
+    [
+     "dot",
+     0.25,
+     -0.2,
+     0.14,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "cat",
+   "name": "Кот",
+   "disc": [
+    244,
+    132,
+    28
+   ],
+   "ink": [
+    38,
+    26,
+    24
+   ],
+   "shapes": [
+    [
+     "poly",
+     "-0.800,-0.860 -0.220,-0.500 -0.720,0.060",
+     1
+    ],
+    [
+     "poly",
+     "0.800,-0.860 0.220,-0.500 0.720,0.060",
+     1
+    ],
+    [
+     "dot",
+     0,
+     0.12,
+     0.74,
+     1
+    ],
+    [
+     "dot",
+     -0.28,
+     0.06,
+     0.15,
+     0
+    ],
+    [
+     "dot",
+     0.28,
+     0.06,
+     0.15,
+     0
+    ],
+    [
+     "poly",
+     "-0.100,0.340 0.100,0.340 0.000,0.460",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "gem",
+   "name": "Алмаз",
+   "disc": [
+    8,
+    84,
+    112
+   ],
+   "ink": [
+    150,
+    242,
+    252
+   ],
+   "shapes": [
+    [
+     "poly",
+     "-0.520,-0.680 0.520,-0.680 0.920,-0.160 0.000,0.880 -0.920,-0.160",
+     1
+    ],
+    [
+     "poly",
+     "-0.920,-0.200 0.920,-0.200 0.920,-0.120 -0.920,-0.120",
+     0
+    ],
+    [
+     "poly",
+     "-0.360,-0.140 -0.280,-0.140 0.020,0.840 -0.020,0.840",
+     0
+    ],
+    [
+     "poly",
+     "0.280,-0.140 0.360,-0.140 0.020,0.840 -0.020,0.840",
+     0
+    ]
+   ]
+  }
+ ],
  "scenes": [
   {
-   "id": "escape",
-   "fill": "rings",
-   "name": "Побег из колец",
-   "accent": "#FF2E88",
-   "description": "Шар бьётся о вращающиеся кольца и вырывается сквозь щель — кольцо рассыпается.",
+   "id": "tunnel",
+   "name": "Тоннель",
+   "accent": "#9B5CFF",
+   "description": "Камера летит за значком. Он бьётся о стены из радужных линий и ищет просвет наружу.",
+   "style": {
+    "background": "solid",
+    "bg_color": "#03050C",
+    "glow": 0.1,
+    "trail": 0.0,
+    "palette": "rainbow"
+   },
    "params": [
     {
-     "key": "rings",
-     "label": "Колец",
+     "key": "size",
+     "label": "Размер зала",
+     "type": "range",
+     "min": 240,
+     "max": 460,
+     "step": 5,
+     "default": 330,
+     "rand": [
+      300,
+      380
+     ]
+    },
+    {
+     "key": "sides",
+     "label": "Углов в начале",
      "type": "range",
      "min": 3,
-     "max": 20,
+     "max": 10,
      "step": 1,
-     "default": 8,
+     "default": 5,
      "rand": [
       4,
-      14
-     ]
-    },
-    {
-     "key": "inner",
-     "label": "Внутренний радиус",
-     "type": "range",
-     "min": 40,
-     "max": 250,
-     "step": 5,
-     "default": 90,
-     "rand": [
-      60,
-      140
-     ]
-    },
-    {
-     "key": "spacing",
-     "label": "Шаг колец",
-     "type": "range",
-     "min": 12,
-     "max": 60,
-     "step": 1,
-     "default": 30,
-     "rand": [
-      18,
-      40
+      7
      ]
     },
     {
      "key": "gap",
-     "label": "Размер щели, °",
+     "label": "Просвет, °",
      "type": "range",
      "min": 15,
-     "max": 120,
+     "max": 70,
      "step": 1,
-     "default": 50,
+     "default": 36,
      "rand": [
-      30,
-      70
+      28,
+      48
      ]
     },
     {
-     "key": "spin",
-     "label": "Вращение, °/с",
+     "key": "lines",
+     "label": "Линий",
      "type": "range",
-     "min": 0,
-     "max": 360,
-     "step": 5,
-     "default": 90,
-     "rand": [
-      40,
-      180
-     ]
-    },
-    {
-     "key": "shift",
-     "label": "Спиральный сдвиг, °",
-     "type": "range",
-     "min": 0,
+     "min": 20,
      "max": 90,
      "step": 1,
-     "default": 15,
+     "default": 66,
      "rand": [
-      0,
-      40
+      56,
+      76
      ]
     },
     {
-     "key": "alt",
-     "label": "Встречное вращение",
-     "type": "bool",
-     "default": true
-    },
-    {
-     "key": "gravity",
-     "label": "Гравитация",
+     "key": "step",
+     "label": "Между линиями",
      "type": "range",
-     "min": 0,
-     "max": 2000,
-     "step": 10,
-     "default": 0,
+     "min": 8,
+     "max": 24,
+     "step": 1,
+     "default": 13,
      "rand": [
-      0,
-      900
+      11,
+      15
      ]
     },
     {
      "key": "speed",
-     "label": "Скорость шара",
+     "label": "Скорость",
      "type": "range",
-     "min": 200,
+     "min": 300,
      "max": 1600,
      "step": 10,
-     "default": 700,
+     "default": 620,
      "rand": [
-      450,
-      1000
+      520,
+      760
      ]
     },
     {
      "key": "ball",
-     "label": "Размер шара",
+     "label": "Размер значка",
      "type": "range",
-     "min": 6,
-     "max": 40,
+     "min": 18,
+     "max": 60,
      "step": 1,
-     "default": 14,
+     "default": 34,
      "rand": [
-      9,
-      22
+      30,
+      38
      ]
-    },
-    {
-     "key": "balls",
-     "label": "Шаров",
-     "type": "range",
-     "min": 1,
-     "max": 5,
-     "step": 1,
-     "default": 1,
-     "rand": [
-      1,
-      3
-     ]
-    },
-    {
-     "key": "grow",
-     "label": "Рост за удар",
-     "type": "range",
-     "min": 0,
-     "max": 3,
-     "step": 0.1,
-     "default": 0,
-     "rand": [
-      0,
-      0.6
-     ]
-    },
-    {
-     "key": "thick",
-     "label": "Толщина кольца",
-     "type": "range",
-     "min": 2,
-     "max": 14,
-     "step": 1,
-     "default": 6,
-     "rand": [
-      3,
-      9
-     ]
-    },
-    {
-     "key": "gradient",
-     "label": "Цвет переходит по кольцам",
-     "type": "bool",
-     "default": false
     },
     {
      "key": "palette",
@@ -244,8 +546,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -264,19 +578,25 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "rainbow",
+     "rand": false,
+     "lock": true
     },
     {
      "key": "color",
@@ -310,13 +630,17 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false,
+     "lock": true
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#03050C",
+     "rand": false,
+     "lock": true
     },
     {
      "key": "glow",
@@ -325,11 +649,9 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.1,
+     "rand": false,
+     "lock": true
     },
     {
      "key": "trail",
@@ -338,11 +660,1437 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
+     "default": 0.0,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "escape",
+   "fill": "rings",
+   "name": "Побег из колец",
+   "accent": "#FF2E88",
+   "description": "Шар бьётся о вращающиеся кольца и вырывается сквозь щель — кольцо рассыпается.",
+   "look": {
+    "palette": [
+     "tide",
+     [
+      "tide",
+      "tide",
+      "ember"
      ]
+    ]
+   },
+   "params": [
+    {
+     "key": "rings",
+     "label": "Колец",
+     "type": "range",
+     "min": 3,
+     "max": 24,
+     "step": 1,
+     "default": 18,
+     "rand": [
+      14,
+      20
+     ]
+    },
+    {
+     "key": "inner",
+     "label": "Внутренний радиус",
+     "type": "range",
+     "min": 40,
+     "max": 250,
+     "step": 5,
+     "default": 130,
+     "rand": [
+      110,
+      150
+     ]
+    },
+    {
+     "key": "spacing",
+     "label": "Шаг колец",
+     "type": "range",
+     "min": 12,
+     "max": 60,
+     "step": 1,
+     "default": 18,
+     "rand": [
+      16,
+      20
+     ]
+    },
+    {
+     "key": "gap",
+     "label": "Размер щели, °",
+     "type": "range",
+     "min": 15,
+     "max": 120,
+     "step": 1,
+     "default": 46,
+     "rand": [
+      36,
+      60
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение, °/с",
+     "type": "range",
+     "min": 0,
+     "max": 360,
+     "step": 5,
+     "default": 60,
+     "rand": [
+      40,
+      90
+     ]
+    },
+    {
+     "key": "shift",
+     "label": "Спиральный сдвиг, °",
+     "type": "range",
+     "min": 0,
+     "max": 90,
+     "step": 1,
+     "default": 16,
+     "rand": [
+      10,
+      26
+     ]
+    },
+    {
+     "key": "alt",
+     "label": "Встречное вращение",
+     "type": "bool",
+     "default": false,
+     "rand": false
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 2000,
+     "step": 10,
+     "default": 0,
+     "rand": [
+      0,
+      900
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 200,
+     "max": 1600,
+     "step": 10,
+     "default": 950,
+     "rand": [
+      850,
+      1100
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 6,
+     "max": 40,
+     "step": 1,
+     "default": 14,
+     "rand": [
+      13,
+      16
+     ]
+    },
+    {
+     "key": "balls",
+     "label": "Шаров",
+     "type": "range",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "default": 1,
+     "rand": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "grow",
+     "label": "Рост за удар",
+     "type": "range",
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "default": 0,
+     "rand": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина кольца",
+     "type": "range",
+     "min": 2,
+     "max": 14,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      4
+     ]
+    },
+    {
+     "key": "gradient",
+     "label": "Цвет переходит по кольцам",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "tide",
+     "rand": [
+      "tide",
+      "tide",
+      "ember"
+     ]
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "solid",
+     "rand": false
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#000000",
+     "rand": false
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.2,
+     "rand": false
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "blade",
+   "name": "Клинок в спирали",
+   "accent": "#E2141A",
+   "description": "Красный шар с белым клинком стачивает стекло виток за витком и выбирается наружу.",
+   "style": {
+    "background": "solid",
+    "bg_color": "#000000",
+    "glow": 0.12,
+    "trail": 0.0
+   },
+   "look": {
+    "palette": "glass"
+   },
+   "params": [
+    {
+     "key": "turns",
+     "label": "Витков",
+     "type": "range",
+     "min": 3,
+     "max": 6,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      4,
+      5
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 12,
+     "max": 32,
+     "step": 1,
+     "default": 24,
+     "rand": [
+      20,
+      27
+     ]
+    },
+    {
+     "key": "spin",
+     "label": "Вращение клинка",
+     "type": "range",
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "default": 4,
+     "rand": [
+      3,
+      6
+     ]
+    },
+    {
+     "key": "shards",
+     "label": "Осколков",
+     "type": "range",
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      6
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина линии",
+     "type": "range",
+     "min": 2,
+     "max": 8,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      5
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "glass",
+     "rand": false
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "solid",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#000000",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.12,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "erode",
+   "name": "Откол",
+   "accent": "#2FD9C0",
+   "description": "Красный шар откалывает осколки стекла. Внутри спрятаны множители: открыл x5, и шаров стало пять.",
+   "style": {
+    "background": "solid",
+    "bg_color": "#000000",
+    "glow": 0.12,
+    "trail": 0.0
+   },
+   "look": {
+    "palette": "glass"
+   },
+   "params": [
+    {
+     "key": "mass",
+     "label": "Сколько стекла",
+     "type": "range",
+     "min": 0.3,
+     "max": 0.8,
+     "step": 0.05,
+     "default": 0.5,
+     "rand": [
+      0.45,
+      0.6
+     ]
+    },
+    {
+     "key": "arcs",
+     "label": "Полуколец",
+     "type": "range",
+     "min": 0,
+     "max": 7,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      4,
+      6
+     ]
+    },
+    {
+     "key": "tokens",
+     "label": "Множителей",
+     "type": "range",
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      5
+     ]
+    },
+    {
+     "key": "maxmul",
+     "label": "Самый большой множитель",
+     "type": "range",
+     "min": 2,
+     "max": 9,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      4,
+      7
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 300,
+     "max": 2000,
+     "step": 10,
+     "default": 1150,
+     "rand": [
+      1000,
+      1350
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 10,
+     "max": 30,
+     "step": 1,
+     "default": 17,
+     "rand": [
+      15,
+      20
+     ]
+    },
+    {
+     "key": "bite",
+     "label": "Откол за удар",
+     "type": "range",
+     "min": 10,
+     "max": 80,
+     "step": 1,
+     "default": 34,
+     "rand": [
+      26,
+      46
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "glass",
+     "rand": false
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "solid",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#000000",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.12,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "duel",
+   "name": "Лазерная дуэль",
+   "accent": "#12C4C8",
+   "description": "Значки летают по кругу и тянут за собой лучи от стены. Пролетел сквозь чужие лучи — срезал их. Остался без лучей — выбыл.",
+   "style": {
+    "background": "solid",
+    "bg_color": "#000000",
+    "glow": 0.12,
+    "trail": 0.0,
+    "palette": "laser"
+   },
+   "params": [
+    {
+     "key": "teams",
+     "label": "Участников",
+     "type": "range",
+     "min": 2,
+     "max": 4,
+     "step": 1,
+     "default": 3,
+     "rand": [
+      2,
+      3
+     ]
+    },
+    {
+     "key": "lines",
+     "label": "Лучей на старте",
+     "type": "range",
+     "min": 20,
+     "max": 85,
+     "step": 1,
+     "default": 72,
+     "rand": [
+      56,
+      84
+     ]
+    },
+    {
+     "key": "reach",
+     "label": "Захват стены за удар",
+     "type": "range",
+     "min": 20,
+     "max": 180,
+     "step": 5,
+     "default": 120,
+     "rand": [
+      90,
+      150
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость",
+     "type": "range",
+     "min": 0.4,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.9,
+     "rand": [
+      0.75,
+      1.1
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер значка",
+     "type": "range",
+     "min": 34,
+     "max": 80,
+     "step": 1,
+     "default": 56,
+     "rand": [
+      50,
+      62
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      },
+      {
+       "value": "laser",
+       "label": "Своя"
+      }
+     ],
+     "default": "laser",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "solid",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#000000",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.12,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "bricks",
+   "name": "Кирпичное кольцо",
+   "accent": "#E8ECF2",
+   "description": "Каждый удар выдвигает кирпич наружу, он сереет и еле держится. Выпадет один, и шар вырвется.",
+   "style": {
+    "background": "city",
+    "bg_color": "#151517",
+    "glow": 0.12,
+    "trail": 0.0
+   },
+   "look": {
+    "palette": "rainbow"
+   },
+   "params": [
+    {
+     "key": "per",
+     "label": "Кирпичей",
+     "type": "range",
+     "min": 40,
+     "max": 120,
+     "step": 1,
+     "default": 84,
+     "rand": [
+      72,
+      96
+     ]
+    },
+    {
+     "key": "radius",
+     "label": "Радиус кольца",
+     "type": "range",
+     "min": 200,
+     "max": 360,
+     "step": 5,
+     "default": 335,
+     "rand": [
+      320,
+      345
+     ]
+    },
+    {
+     "key": "depth",
+     "label": "Длина кирпича",
+     "type": "range",
+     "min": 30,
+     "max": 90,
+     "step": 1,
+     "default": 66,
+     "rand": [
+      56,
+      72
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 300,
+     "max": 1600,
+     "step": 10,
+     "default": 900,
+     "rand": [
+      780,
+      1050
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 8,
+     "max": 28,
+     "step": 1,
+     "default": 14,
+     "rand": [
+      12,
+      16
+     ]
+    },
+    {
+     "key": "gravity",
+     "label": "Гравитация",
+     "type": "range",
+     "min": 0,
+     "max": 1600,
+     "step": 10,
+     "default": 800,
+     "rand": [
+      500,
+      1000
+     ]
+    },
+    {
+     "key": "moon",
+     "label": "Луна внутри",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "rainbow",
+     "rand": false
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "city",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#151517",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.12,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "finish_at_end",
+     "label": "Кульминация в конце",
+     "type": "bool",
+     "default": true,
+     "rand": false
+    }
+   ]
+  },
+  {
+   "id": "hexspiral",
+   "name": "Спираль с сотами",
+   "accent": "#2FD9C0",
+   "description": "Большой шар раз за разом бьёт в соты и пробивается по спирали к кристаллу в центре.",
+   "style": {
+    "background": "solid",
+    "bg_color": "#000000",
+    "glow": 0.12,
+    "trail": 0.0
+   },
+   "look": {
+    "palette": "glass"
+   },
+   "params": [
+    {
+     "key": "turns",
+     "label": "Витков",
+     "type": "range",
+     "min": 3,
+     "max": 7,
+     "step": 1,
+     "default": 5,
+     "rand": [
+      4,
+      5
+     ]
+    },
+    {
+     "key": "hex",
+     "label": "Размер соты",
+     "type": "range",
+     "min": 7,
+     "max": 18,
+     "step": 1,
+     "default": 11,
+     "rand": [
+      10,
+      13
+     ]
+    },
+    {
+     "key": "ball",
+     "label": "Размер шара",
+     "type": "range",
+     "min": 14,
+     "max": 34,
+     "step": 1,
+     "default": 28,
+     "rand": [
+      25,
+      31
+     ]
+    },
+    {
+     "key": "speed",
+     "label": "Скорость шара",
+     "type": "range",
+     "min": 300,
+     "max": 2000,
+     "step": 10,
+     "default": 950,
+     "rand": [
+      800,
+      1150
+     ]
+    },
+    {
+     "key": "thick",
+     "label": "Толщина линии",
+     "type": "range",
+     "min": 2,
+     "max": 8,
+     "step": 1,
+     "default": 4,
+     "rand": [
+      3,
+      5
+     ]
+    },
+    {
+     "key": "palette",
+     "label": "Палитра",
+     "type": "select",
+     "options": [
+      {
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
+      },
+      {
+       "value": "gold",
+       "label": "Золото"
+      },
+      {
+       "value": "sunset",
+       "label": "Закат"
+      },
+      {
+       "value": "ice",
+       "label": "Лёд"
+      },
+      {
+       "value": "candy",
+       "label": "Конфеты"
+      },
+      {
+       "value": "rainbow",
+       "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
+      },
+      {
+       "value": "custom",
+       "label": "Свой цвет"
+      }
+     ],
+     "default": "glass",
+     "rand": false
+    },
+    {
+     "key": "color",
+     "label": "Свой цвет",
+     "type": "color",
+     "default": "#D6B675"
+    },
+    {
+     "key": "background",
+     "label": "Фон",
+     "type": "select",
+     "options": [
+      {
+       "value": "solid",
+       "label": "Сплошной"
+      },
+      {
+       "value": "gradient",
+       "label": "Градиент"
+      },
+      {
+       "value": "grid",
+       "label": "Сетка"
+      },
+      {
+       "value": "stars",
+       "label": "Звёзды"
+      },
+      {
+       "value": "city",
+       "label": "Ночной город"
+      }
+     ],
+     "default": "solid",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "bg_color",
+     "label": "Цвет фона",
+     "type": "color",
+     "default": "#000000",
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "glow",
+     "label": "Свечение",
+     "type": "range",
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "default": 0.12,
+     "rand": false,
+     "lock": true
+    },
+    {
+     "key": "trail",
+     "label": "Шлейф",
+     "type": "range",
+     "min": 0,
+     "max": 0.95,
+     "step": 0.05,
+     "default": 0.0,
+     "rand": false,
+     "lock": true
     },
     {
      "key": "finish_at_end",
@@ -457,8 +2205,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -477,19 +2237,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -523,13 +2294,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -538,11 +2311,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -551,11 +2321,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -683,8 +2450,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -703,19 +2482,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -749,13 +2539,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -764,11 +2556,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -777,11 +2566,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -896,8 +2682,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -916,19 +2714,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -962,13 +2771,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -977,11 +2788,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -990,11 +2798,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -1161,8 +2966,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -1181,19 +2998,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -1227,13 +3055,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -1242,11 +3072,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -1255,11 +3082,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -1400,8 +3224,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -1420,19 +3256,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -1466,13 +3313,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -1481,11 +3330,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -1494,11 +3340,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -1626,8 +3469,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -1646,19 +3501,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -1692,13 +3558,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -1707,11 +3575,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -1720,11 +3585,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -1852,8 +3714,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -1872,19 +3746,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -1918,13 +3803,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -1933,11 +3820,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -1946,11 +3830,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -2065,8 +3946,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -2085,19 +3978,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -2131,13 +4035,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -2146,11 +4052,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -2159,11 +4062,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -2278,8 +4178,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -2298,19 +4210,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -2344,13 +4267,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -2359,11 +4284,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -2372,11 +4294,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -2497,8 +4416,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -2517,19 +4448,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -2563,13 +4505,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -2578,11 +4522,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -2591,11 +4532,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -2710,8 +4648,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -2730,19 +4680,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -2776,13 +4737,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -2791,11 +4754,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -2804,11 +4764,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -2923,8 +4880,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -2943,19 +4912,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -2989,13 +4969,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -3004,11 +4986,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -3017,11 +4996,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -3220,8 +5196,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -3240,19 +5228,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -3286,13 +5285,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -3301,11 +5302,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -3314,11 +5312,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -3445,8 +5440,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -3465,19 +5472,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -3511,13 +5529,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -3526,11 +5546,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -3539,11 +5556,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -3658,8 +5672,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -3678,19 +5704,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -3724,13 +5761,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -3739,11 +5778,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -3752,11 +5788,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -3851,8 +5884,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -3871,19 +5916,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -3917,13 +5973,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
+     "default": "solid",
+     "rand": false
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
+     "default": "#000000",
+     "rand": false
     },
     {
      "key": "glow",
@@ -3932,11 +5990,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
+     "default": 0.2,
+     "rand": false
     },
     {
      "key": "trail",
@@ -3945,11 +6000,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
+     "default": 0.0,
+     "rand": false
     },
     {
      "key": "finish_at_end",
@@ -4064,8 +6116,20 @@
      "type": "select",
      "options": [
       {
-       "value": "neon",
-       "label": "Неон"
+       "value": "soft",
+       "label": "Спокойная"
+      },
+      {
+       "value": "tide",
+       "label": "Бирюза и синий"
+      },
+      {
+       "value": "ember",
+       "label": "Белый и красный"
+      },
+      {
+       "value": "glass",
+       "label": "Стекло и красный"
       },
       {
        "value": "gold",
@@ -4084,19 +6148,30 @@
        "label": "Конфеты"
       },
       {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
        "value": "rainbow",
        "label": "Радуга"
+      },
+      {
+       "value": "neon",
+       "label": "Неон"
+      },
+      {
+       "value": "acid",
+       "label": "Кислота"
       },
       {
        "value": "custom",
        "label": "Свой цвет"
       }
      ],
-     "default": "neon"
+     "default": "soft",
+     "rand": [
+      "soft",
+      "tide",
+      "ice",
+      "sunset",
+      "gold"
+     ]
     },
     {
      "key": "color",
@@ -4130,491 +6205,15 @@
        "label": "Ночной город"
       }
      ],
-     "default": "gradient"
-    },
-    {
-     "key": "bg_color",
-     "label": "Цвет фона",
-     "type": "color",
-     "default": "#07070C"
-    },
-    {
-     "key": "glow",
-     "label": "Свечение",
-     "type": "range",
-     "min": 0,
-     "max": 2,
-     "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
-    },
-    {
-     "key": "trail",
-     "label": "Шлейф",
-     "type": "range",
-     "min": 0,
-     "max": 0.95,
-     "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
-    },
-    {
-     "key": "finish_at_end",
-     "label": "Кульминация в конце",
-     "type": "bool",
-     "default": true,
+     "default": "solid",
      "rand": false
-    }
-   ]
-  },
-  {
-   "id": "duel",
-   "fill": "hp",
-   "name": "Лазерная дуэль",
-   "accent": "#00E5FF",
-   "description": "Шары носятся по кругу и жгут друг друга веерами лазеров. Кто остался последним — победил.",
-   "params": [
-    {
-     "key": "teams",
-     "label": "Бойцов",
-     "type": "range",
-     "min": 2,
-     "max": 4,
-     "step": 1,
-     "default": 2,
-     "rand": [
-      2,
-      3
-     ]
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "type": "range",
-     "min": 20,
-     "max": 400,
-     "step": 5,
-     "default": 100,
-     "rand": [
-      60,
-      180
-     ]
-    },
-    {
-     "key": "dps",
-     "label": "Урон в секунду",
-     "type": "range",
-     "min": 5,
-     "max": 120,
-     "step": 1,
-     "default": 30,
-     "rand": [
-      20,
-      50
-     ]
-    },
-    {
-     "key": "fan",
-     "label": "Ширина веера, °",
-     "type": "range",
-     "min": 10,
-     "max": 120,
-     "step": 1,
-     "default": 55,
-     "rand": [
-      30,
-      80
-     ]
-    },
-    {
-     "key": "sweep",
-     "label": "Скорость луча, °/с",
-     "type": "range",
-     "min": 20,
-     "max": 360,
-     "step": 5,
-     "default": 120,
-     "rand": [
-      70,
-      200
-     ]
-    },
-    {
-     "key": "rays",
-     "label": "Лучей в веере",
-     "type": "range",
-     "min": 8,
-     "max": 80,
-     "step": 1,
-     "default": 36,
-     "rand": [
-      20,
-      60
-     ]
-    },
-    {
-     "key": "speed",
-     "label": "Скорость шаров",
-     "type": "range",
-     "min": 100,
-     "max": 900,
-     "step": 10,
-     "default": 380,
-     "rand": [
-      250,
-      550
-     ]
-    },
-    {
-     "key": "ball",
-     "label": "Размер шара",
-     "type": "range",
-     "min": 16,
-     "max": 60,
-     "step": 1,
-     "default": 34,
-     "rand": [
-      26,
-      44
-     ]
-    },
-    {
-     "key": "palette",
-     "label": "Палитра",
-     "type": "select",
-     "options": [
-      {
-       "value": "neon",
-       "label": "Неон"
-      },
-      {
-       "value": "gold",
-       "label": "Золото"
-      },
-      {
-       "value": "sunset",
-       "label": "Закат"
-      },
-      {
-       "value": "ice",
-       "label": "Лёд"
-      },
-      {
-       "value": "candy",
-       "label": "Конфеты"
-      },
-      {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
-       "value": "rainbow",
-       "label": "Радуга"
-      },
-      {
-       "value": "custom",
-       "label": "Свой цвет"
-      }
-     ],
-     "default": "neon"
-    },
-    {
-     "key": "color",
-     "label": "Свой цвет",
-     "type": "color",
-     "default": "#D6B675"
-    },
-    {
-     "key": "background",
-     "label": "Фон",
-     "type": "select",
-     "options": [
-      {
-       "value": "solid",
-       "label": "Сплошной"
-      },
-      {
-       "value": "gradient",
-       "label": "Градиент"
-      },
-      {
-       "value": "grid",
-       "label": "Сетка"
-      },
-      {
-       "value": "stars",
-       "label": "Звёзды"
-      },
-      {
-       "value": "city",
-       "label": "Ночной город"
-      }
-     ],
-     "default": "gradient"
     },
     {
      "key": "bg_color",
      "label": "Цвет фона",
      "type": "color",
-     "default": "#07070C"
-    },
-    {
-     "key": "glow",
-     "label": "Свечение",
-     "type": "range",
-     "min": 0,
-     "max": 2,
-     "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
-    },
-    {
-     "key": "trail",
-     "label": "Шлейф",
-     "type": "range",
-     "min": 0,
-     "max": 0.95,
-     "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
-    },
-    {
-     "key": "finish_at_end",
-     "label": "Кульминация в конце",
-     "type": "bool",
-     "default": true,
+     "default": "#000000",
      "rand": false
-    }
-   ]
-  },
-  {
-   "id": "erode",
-   "fill": "mass",
-   "name": "Откол",
-   "accent": "#4CC9F0",
-   "description": "Шар со шлейфом из точек откалывает кусочки массы. Внутри спрятаны множители: открыл x5 — шаров стало пять.",
-   "params": [
-    {
-     "key": "mass",
-     "label": "Сколько массы",
-     "type": "range",
-     "min": 0.2,
-     "max": 0.85,
-     "step": 0.05,
-     "default": 0.5,
-     "rand": [
-      0.35,
-      0.65
-     ]
-    },
-    {
-     "key": "cell",
-     "label": "Размер крошки",
-     "type": "range",
-     "min": 4,
-     "max": 14,
-     "step": 1,
-     "default": 7,
-     "rand": [
-      5,
-      9
-     ]
-    },
-    {
-     "key": "arcs",
-     "label": "Полуколец",
-     "type": "range",
-     "min": 0,
-     "max": 7,
-     "step": 1,
-     "default": 4,
-     "rand": [
-      2,
-      5
-     ]
-    },
-    {
-     "key": "tokens",
-     "label": "Множителей",
-     "type": "range",
-     "min": 0,
-     "max": 8,
-     "step": 1,
-     "default": 5,
-     "rand": [
-      3,
-      7
-     ]
-    },
-    {
-     "key": "maxmul",
-     "label": "Самый большой множитель",
-     "type": "range",
-     "min": 2,
-     "max": 9,
-     "step": 1,
-     "default": 7,
-     "rand": [
-      4,
-      8
-     ]
-    },
-    {
-     "key": "speed",
-     "label": "Скорость шара",
-     "type": "range",
-     "min": 300,
-     "max": 1600,
-     "step": 10,
-     "default": 900,
-     "rand": [
-      650,
-      1200
-     ]
-    },
-    {
-     "key": "ball",
-     "label": "Размер шара",
-     "type": "range",
-     "min": 5,
-     "max": 24,
-     "step": 1,
-     "default": 10,
-     "rand": [
-      7,
-      14
-     ]
-    },
-    {
-     "key": "chip",
-     "label": "Откол за удар",
-     "type": "range",
-     "min": 1,
-     "max": 5,
-     "step": 0.1,
-     "default": 2.4,
-     "rand": [
-      1.8,
-      3.2
-     ]
-    },
-    {
-     "key": "dots",
-     "label": "Точек в шлейфе",
-     "type": "range",
-     "min": 0,
-     "max": 14,
-     "step": 1,
-     "default": 8,
-     "rand": [
-      4,
-      12
-     ]
-    },
-    {
-     "key": "gravity",
-     "label": "Гравитация",
-     "type": "range",
-     "min": 0,
-     "max": 1200,
-     "step": 10,
-     "default": 0,
-     "rand": [
-      0,
-      400
-     ]
-    },
-    {
-     "key": "palette",
-     "label": "Палитра",
-     "type": "select",
-     "options": [
-      {
-       "value": "neon",
-       "label": "Неон"
-      },
-      {
-       "value": "gold",
-       "label": "Золото"
-      },
-      {
-       "value": "sunset",
-       "label": "Закат"
-      },
-      {
-       "value": "ice",
-       "label": "Лёд"
-      },
-      {
-       "value": "candy",
-       "label": "Конфеты"
-      },
-      {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
-       "value": "rainbow",
-       "label": "Радуга"
-      },
-      {
-       "value": "custom",
-       "label": "Свой цвет"
-      }
-     ],
-     "default": "neon"
-    },
-    {
-     "key": "color",
-     "label": "Свой цвет",
-     "type": "color",
-     "default": "#D6B675"
-    },
-    {
-     "key": "background",
-     "label": "Фон",
-     "type": "select",
-     "options": [
-      {
-       "value": "solid",
-       "label": "Сплошной"
-      },
-      {
-       "value": "gradient",
-       "label": "Градиент"
-      },
-      {
-       "value": "grid",
-       "label": "Сетка"
-      },
-      {
-       "value": "stars",
-       "label": "Звёзды"
-      },
-      {
-       "value": "city",
-       "label": "Ночной город"
-      }
-     ],
-     "default": "gradient"
-    },
-    {
-     "key": "bg_color",
-     "label": "Цвет фона",
-     "type": "color",
-     "default": "#07070C"
     },
     {
      "key": "glow",
@@ -4623,275 +6222,8 @@
      "min": 0,
      "max": 2,
      "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
-    },
-    {
-     "key": "trail",
-     "label": "Шлейф",
-     "type": "range",
-     "min": 0,
-     "max": 0.95,
-     "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
-    },
-    {
-     "key": "finish_at_end",
-     "label": "Кульминация в конце",
-     "type": "bool",
-     "default": true,
+     "default": 0.2,
      "rand": false
-    }
-   ]
-  },
-  {
-   "id": "bricks",
-   "fill": "per",
-   "name": "Кирпичное кольцо",
-   "accent": "#E0FBFC",
-   "description": "Шар выбивает кирпичи из кольца — они кувыркаются и падают вниз. С каждым ударом шар меняет цвет и разгоняется, в конце кольцо рушится.",
-   "params": [
-    {
-     "key": "per",
-     "label": "Кирпичей в ряду",
-     "type": "range",
-     "min": 24,
-     "max": 120,
-     "step": 1,
-     "default": 72,
-     "rand": [
-      56,
-      96
-     ]
-    },
-    {
-     "key": "layers",
-     "label": "Рядов",
-     "type": "range",
-     "min": 1,
-     "max": 4,
-     "step": 1,
-     "default": 2,
-     "rand": [
-      1,
-      3
-     ]
-    },
-    {
-     "key": "radius",
-     "label": "Радиус кольца",
-     "type": "range",
-     "min": 200,
-     "max": 440,
-     "step": 5,
-     "default": 360,
-     "rand": [
-      300,
-      420
-     ]
-    },
-    {
-     "key": "depth",
-     "label": "Длина кирпича",
-     "type": "range",
-     "min": 20,
-     "max": 90,
-     "step": 1,
-     "default": 56,
-     "rand": [
-      40,
-      72
-     ]
-    },
-    {
-     "key": "bar",
-     "label": "Ширина кирпича",
-     "type": "range",
-     "min": 6,
-     "max": 40,
-     "step": 1,
-     "default": 15,
-     "rand": [
-      10,
-      22
-     ]
-    },
-    {
-     "key": "balls",
-     "label": "Шаров",
-     "type": "range",
-     "min": 1,
-     "max": 4,
-     "step": 1,
-     "default": 1,
-     "rand": [
-      1,
-      2
-     ]
-    },
-    {
-     "key": "speed",
-     "label": "Скорость шара",
-     "type": "range",
-     "min": 300,
-     "max": 1600,
-     "step": 10,
-     "default": 800,
-     "rand": [
-      600,
-      1100
-     ]
-    },
-    {
-     "key": "ball",
-     "label": "Размер шара",
-     "type": "range",
-     "min": 6,
-     "max": 28,
-     "step": 1,
-     "default": 13,
-     "rand": [
-      9,
-      18
-     ]
-    },
-    {
-     "key": "speedup",
-     "label": "Разгон за удар, %",
-     "type": "range",
-     "min": 0,
-     "max": 5,
-     "step": 0.1,
-     "default": 0.6,
-     "rand": [
-      0,
-      1.5
-     ]
-    },
-    {
-     "key": "spin",
-     "label": "Вращение кольца, °/с",
-     "type": "range",
-     "min": 0,
-     "max": 90,
-     "step": 1,
-     "default": 8,
-     "rand": [
-      0,
-      25
-     ]
-    },
-    {
-     "key": "white",
-     "label": "Белые кирпичи",
-     "type": "bool",
-     "default": true
-    },
-    {
-     "key": "moon",
-     "label": "Луна в центре",
-     "type": "bool",
-     "default": true
-    },
-    {
-     "key": "palette",
-     "label": "Палитра",
-     "type": "select",
-     "options": [
-      {
-       "value": "neon",
-       "label": "Неон"
-      },
-      {
-       "value": "gold",
-       "label": "Золото"
-      },
-      {
-       "value": "sunset",
-       "label": "Закат"
-      },
-      {
-       "value": "ice",
-       "label": "Лёд"
-      },
-      {
-       "value": "candy",
-       "label": "Конфеты"
-      },
-      {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
-       "value": "rainbow",
-       "label": "Радуга"
-      },
-      {
-       "value": "custom",
-       "label": "Свой цвет"
-      }
-     ],
-     "default": "neon"
-    },
-    {
-     "key": "color",
-     "label": "Свой цвет",
-     "type": "color",
-     "default": "#D6B675"
-    },
-    {
-     "key": "background",
-     "label": "Фон",
-     "type": "select",
-     "options": [
-      {
-       "value": "solid",
-       "label": "Сплошной"
-      },
-      {
-       "value": "gradient",
-       "label": "Градиент"
-      },
-      {
-       "value": "grid",
-       "label": "Сетка"
-      },
-      {
-       "value": "stars",
-       "label": "Звёзды"
-      },
-      {
-       "value": "city",
-       "label": "Ночной город"
-      }
-     ],
-     "default": "gradient"
-    },
-    {
-     "key": "bg_color",
-     "label": "Цвет фона",
-     "type": "color",
-     "default": "#07070C"
-    },
-    {
-     "key": "glow",
-     "label": "Свечение",
-     "type": "range",
-     "min": 0,
-     "max": 2,
-     "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
     },
     {
      "key": "trail",
@@ -4900,250 +6232,8 @@
      "min": 0,
      "max": 0.95,
      "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
-    },
-    {
-     "key": "finish_at_end",
-     "label": "Кульминация в конце",
-     "type": "bool",
-     "default": true,
+     "default": 0.0,
      "rand": false
-    }
-   ]
-  },
-  {
-   "id": "hexspiral",
-   "fill": "turns",
-   "name": "Спираль с сотами",
-   "accent": "#2EE6C9",
-   "description": "Вращающаяся спираль вкручивает шары внутрь. Они ломают соты в жёлобе и добираются до кристалла в центре — он разлетается.",
-   "params": [
-    {
-     "key": "turns",
-     "label": "Витков",
-     "type": "range",
-     "min": 2,
-     "max": 6,
-     "step": 1,
-     "default": 4,
-     "rand": [
-      3,
-      5
-     ]
-    },
-    {
-     "key": "inner",
-     "label": "Радиус центра",
-     "type": "range",
-     "min": 30,
-     "max": 140,
-     "step": 1,
-     "default": 55,
-     "rand": [
-      45,
-      80
-     ]
-    },
-    {
-     "key": "groove",
-     "label": "Ширина жёлоба",
-     "type": "range",
-     "min": 40,
-     "max": 120,
-     "step": 1,
-     "default": 80,
-     "rand": [
-      60,
-      100
-     ]
-    },
-    {
-     "key": "spin",
-     "label": "Вращение, °/с",
-     "type": "range",
-     "min": 10,
-     "max": 240,
-     "step": 5,
-     "default": 90,
-     "rand": [
-      60,
-      140
-     ]
-    },
-    {
-     "key": "balls",
-     "label": "Шаров",
-     "type": "range",
-     "min": 1,
-     "max": 10,
-     "step": 1,
-     "default": 2,
-     "rand": [
-      1,
-      4
-     ]
-    },
-    {
-     "key": "ball",
-     "label": "Размер шара",
-     "type": "range",
-     "min": 6,
-     "max": 26,
-     "step": 1,
-     "default": 15,
-     "rand": [
-      11,
-      19
-     ]
-    },
-    {
-     "key": "hex",
-     "label": "Размер соты",
-     "type": "range",
-     "min": 4,
-     "max": 14,
-     "step": 1,
-     "default": 8,
-     "rand": [
-      6,
-      10
-     ]
-    },
-    {
-     "key": "gravity",
-     "label": "Гравитация",
-     "type": "range",
-     "min": 300,
-     "max": 3000,
-     "step": 10,
-     "default": 1400,
-     "rand": [
-      900,
-      1900
-     ]
-    },
-    {
-     "key": "thick",
-     "label": "Толщина стенки",
-     "type": "range",
-     "min": 2,
-     "max": 12,
-     "step": 1,
-     "default": 5,
-     "rand": [
-      3,
-      7
-     ]
-    },
-    {
-     "key": "palette",
-     "label": "Палитра",
-     "type": "select",
-     "options": [
-      {
-       "value": "neon",
-       "label": "Неон"
-      },
-      {
-       "value": "gold",
-       "label": "Золото"
-      },
-      {
-       "value": "sunset",
-       "label": "Закат"
-      },
-      {
-       "value": "ice",
-       "label": "Лёд"
-      },
-      {
-       "value": "candy",
-       "label": "Конфеты"
-      },
-      {
-       "value": "acid",
-       "label": "Кислота"
-      },
-      {
-       "value": "rainbow",
-       "label": "Радуга"
-      },
-      {
-       "value": "custom",
-       "label": "Свой цвет"
-      }
-     ],
-     "default": "neon"
-    },
-    {
-     "key": "color",
-     "label": "Свой цвет",
-     "type": "color",
-     "default": "#D6B675"
-    },
-    {
-     "key": "background",
-     "label": "Фон",
-     "type": "select",
-     "options": [
-      {
-       "value": "solid",
-       "label": "Сплошной"
-      },
-      {
-       "value": "gradient",
-       "label": "Градиент"
-      },
-      {
-       "value": "grid",
-       "label": "Сетка"
-      },
-      {
-       "value": "stars",
-       "label": "Звёзды"
-      },
-      {
-       "value": "city",
-       "label": "Ночной город"
-      }
-     ],
-     "default": "gradient"
-    },
-    {
-     "key": "bg_color",
-     "label": "Цвет фона",
-     "type": "color",
-     "default": "#07070C"
-    },
-    {
-     "key": "glow",
-     "label": "Свечение",
-     "type": "range",
-     "min": 0,
-     "max": 2,
-     "step": 0.05,
-     "default": 1.0,
-     "rand": [
-      0.6,
-      1.5
-     ]
-    },
-    {
-     "key": "trail",
-     "label": "Шлейф",
-     "type": "range",
-     "min": 0,
-     "max": 0.95,
-     "step": 0.05,
-     "default": 0.45,
-     "rand": [
-      0.0,
-      0.8
-     ]
     },
     {
      "key": "finish_at_end",

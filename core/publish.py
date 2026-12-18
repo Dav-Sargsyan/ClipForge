@@ -5,8 +5,8 @@ Keys and tokens live in %LOCALAPPDATA%\\ClipForge\\publish_keys.json and never g
 uploaded at once; a later time is set on the platform itself (YouTube publishAt, Upload-Post
 scheduled_date), so the program does not need to be open when the clip comes out.
 
-Posts are kept in publish.json: [{id, file, folder, clip_id, title, targets: {platform: {state, url, error,
-when}}, created}]. A thread works through the pending ones; an interrupted upload is retried next start."""
+Posts are kept in publish.json: [{id, file, folder, clip_id, title, hold, targets: {platform: {state, url, error,
+when}}, created}]; a post with "hold" waits for the user's yes. A thread works through the pending ones; an interrupted upload is retried next start."""
 import base64
 import hashlib
 import json
@@ -173,7 +173,7 @@ def yt_disconnect():
 def _yt_token():
     k = keys()
     if not k.get("yt_refresh"):
-        raise PublishError("YouTube не подключён: подключи его в настройках")
+        raise PublishError("YouTube не подключён: это на странице «Публикация», вкладка «Аккаунты»")
     if k.get("yt_access") and time.time() < float(k.get("yt_expires") or 0):
         return k["yt_access"]
     r = requests.post(GOOGLE_TOKEN, data={"client_id": k["yt_client_id"], "client_secret": k["yt_client_secret"],
@@ -256,7 +256,7 @@ def yt_upload(file, title, description, tags=(), privacy="public", publish_at=No
 def _up_headers(key=None):
     key = key or keys().get("up_key")
     if not key:
-        raise PublishError("Upload-Post не подключён: вставь ключ в настройках")
+        raise PublishError("Upload-Post не подключён: вставь ключ на странице «Публикация», вкладка «Аккаунты»")
     return {"Authorization": "Apikey " + key}
 
 
@@ -370,17 +370,36 @@ def texts(c):
             "instagram": "\n\n".join(x for x in (p.get("hook") or title, desc, " ".join(tag_list("instagram"))) if x)}
 
 
-def slots(n, first_h=1.0, every_h=3.0, after=None, rnd=random):
-    """n posting times (UTC, ISO): the first in `first_h` hours (or right after `after`), then every
-    `every_h` hours, a few minutes off the round numbers."""
-    now = datetime.now(timezone.utc)
-    t = max(now + timedelta(hours=first_h), (after + timedelta(hours=every_h)) if after else now)
-    out = []
-    for _ in range(n):
-        x = t + timedelta(minutes=rnd.randint(-9, 9), seconds=rnd.randint(0, 59))
-        out.append(max(x, now + timedelta(minutes=16)).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
-        t += timedelta(hours=every_h)
+def slots(n, per_day=4, hour_from=12, hour_to=22, taken=(), now=None, rnd=random):
+    """n free posting times (UTC, ISO): per_day places a day, spread evenly between two local hours, a few minutes off
+    the round numbers. `taken`: the times (ISO) posts already have."""
+    now = (now or datetime.now()).astimezone()
+    per_day = max(1, int(per_day))
+    a, b = int(hour_from), int(hour_to)
+    span = (b - a if b > a else 24 - a + b) * 60 / per_day      # minutes between two places
+    busy = [parse(x) for x in taken if x]
+    out, day = [], now.replace(hour=0, minute=0, second=0, microsecond=0)
+    for _ in range(400):
+        for k in range(per_day):
+            t = day + timedelta(minutes=a * 60 + span * (k + 0.5))
+            if len(out) >= n or t < now + timedelta(minutes=30):
+                continue
+            if any(abs((t - x).total_seconds()) < span * 30 for x in busy):
+                continue
+            j = min(9, span / 6)
+            out.append(iso(t + timedelta(minutes=rnd.uniform(-j, j))))
+        if len(out) >= n:
+            break
+        day += timedelta(days=1)
     return out
+
+
+def parse(when):
+    return datetime.fromisoformat(when.replace("Z", "+00:00"))
+
+
+def iso(t):
+    return t.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 # --- the posts ----------------------------------------------------------------------------------------
@@ -411,10 +430,10 @@ class Publisher:
         except OSError:
             log_exc("publish save")
 
-    def add(self, file, folder, clip_id, targets, t, when=None, privacy="public"):
+    def add(self, file, folder, clip_id, targets, t, when=None, privacy="public", hold=False):
         """targets: ["youtube", "tiktok", "instagram"]; t: texts(); when: ISO UTC or None (now)."""
         post = {"id": uuid.uuid4().hex[:10], "file": str(file), "folder": str(folder), "clip_id": clip_id,
-                "title": t["title"], "texts": t, "privacy": privacy, "when": when, "created": time.time(),
+                "title": t["title"], "texts": t, "privacy": privacy, "when": when, "created": time.time(), "hold": bool(hold),
                 "targets": {p: {"state": "pending"} for p in targets if p in PLATFORMS}}
         with self.lock:
             self.posts.append(post)
@@ -443,11 +462,31 @@ class Publisher:
             self.posts = [p for p in self.posts if p["id"] != pid or self.current == pid]
             self._save()
 
-    def last_slot(self):
-        ts = [p["when"] for p in self.posts if p.get("when")]
-        if not ts:
-            return None
-        return max(datetime.fromisoformat(x.replace("Z", "+00:00")) for x in ts)
+    def taken(self, targets=None):
+        """The times that have a post already (on one of these platforms)."""
+        return [p["when"] for p in self.posts if p.get("when") and (not targets or set(targets) & set(p["targets"]))]
+
+    def approve(self, ids, now=False):
+        """The user's yes: the posts go out at their time (a time that has passed, or `now`: at once)."""
+        with self.lock:
+            for p in self.posts:
+                if p["id"] in ids and p.get("hold"):
+                    p["hold"] = False
+                    if now or (p.get("when") and parse(p["when"]) < datetime.now(timezone.utc) + timedelta(minutes=16)):
+                        p["when"] = None
+            self._save()
+        self.wake.set()
+
+    def move(self, pid, when):
+        """Another time for a post that has not been uploaded yet."""
+        with self.lock:
+            p = next((p for p in self.posts if p["id"] == pid), None)
+            if not p:
+                raise PublishError("Ролик не найден")
+            if not p.get("hold"):
+                raise PublishError("Этот ролик уже загружен на площадку: время меняется там")
+            p["when"] = when
+            self._save()
 
     def _loop(self):
         while True:
@@ -455,7 +494,7 @@ class Publisher:
             self.wake.clear()
             while True:
                 with self.lock:
-                    post = next((p for p in self.posts if any(t["state"] == "pending" for t in p["targets"].values())),
+                    post = next((p for p in self.posts if not p.get("hold") and any(t["state"] == "pending" for t in p["targets"].values())),
                                 None)
                 if not post:
                     break

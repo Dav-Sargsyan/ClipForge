@@ -179,11 +179,47 @@ class Publish(unittest.TestCase):
 
     def test_slots(self):
         import random
-        s = publish.slots(3, 1, 3, rnd=random.Random(1))
-        ts = [publish.datetime.fromisoformat(x.replace("Z", "+00:00")) for x in s]
-        gaps = [(b - a).total_seconds() / 3600 for a, b in zip(ts, ts[1:])]
-        self.assertTrue(all(2.6 < g < 3.4 for g in gaps))
+        now = publish.datetime(2026, 5, 10, 9, 0)
+        s = publish.slots(5, 2, 12, 20, now=now, rnd=random.Random(1))
+        ts = [publish.parse(x).astimezone() for x in s]
+        self.assertEqual([t.day for t in ts], [10, 10, 11, 11, 12])
+        self.assertTrue(all(12 <= t.hour < 20 for t in ts))
         self.assertTrue(all(x.endswith("Z") for x in s))
+        # a place that is taken is passed over, one too close to now as well
+        more = [publish.parse(x).astimezone() for x in publish.slots(2, 2, 12, 20, taken=s, now=now)]
+        self.assertEqual([t.day for t in more], [12, 13])
+        late = publish.parse(publish.slots(1, 2, 12, 20, now=now.replace(hour=23))[0]).astimezone()
+        self.assertEqual(late.day, 11)
+
+    def test_taken_by_platform(self):
+        """Platforms with their own number of posts a day do not take each other's places."""
+        pub = publish.Publisher()
+        t = publish.texts({"title": "т"})
+        a, b = "2030-01-01T10:00:00Z", "2030-01-01T12:00:00Z"
+        pub.add(self.clip, "F", "c01", ["youtube"], t, a, hold=True)
+        pub.add(self.clip, "F", "c01", ["tiktok", "instagram"], t, b, hold=True)
+        self.assertEqual(pub.taken()[-2:], [a, b])
+        self.assertTrue(b in pub.taken(["tiktok"]) and a not in pub.taken(["tiktok"]))
+        self.assertTrue(a in pub.taken(["youtube"]) and b not in pub.taken(["youtube"]))
+
+    def test_hold(self):
+        pub = publish.Publisher()
+        t = publish.texts({"title": "т"})
+        when = publish.iso(publish.datetime.now().astimezone() + publish.timedelta(days=2))
+        post = pub.add(self.clip, "F", "c01", ["youtube"], t, when, hold=True)
+        self.orig_sleep(0.2)
+        self.assertEqual(post["targets"]["youtube"]["state"], "pending")      # waits for the yes
+        later = publish.iso(publish.datetime.now().astimezone() + publish.timedelta(days=3))
+        pub.move(post["id"], later)
+        self.assertEqual(post["when"], later)
+        pub.approve([post["id"]])
+        for _ in range(100):
+            if post["targets"]["youtube"]["state"] == "scheduled":
+                break
+            self.orig_sleep(0.05)
+        self.assertEqual(post["targets"]["youtube"]["state"], "scheduled")
+        with self.assertRaises(publish.PublishError):
+            pub.move(post["id"], later)
 
 
 if __name__ == "__main__":

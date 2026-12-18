@@ -9,8 +9,8 @@ from .params import bool_, rng_
 
 def _fit_rings(n, inner, spacing, limit):
     outer = inner + (n - 1) * spacing
-    if outer > limit:
-        k = limit / outer
+    if outer > limit or outer < 0.85 * limit:       # the rings always fill the picture
+        k = (limit if outer > limit else 0.85 * limit) / outer
         inner, spacing = inner * k, spacing * k
     return [inner + i * spacing for i in range(n)]
 
@@ -19,21 +19,22 @@ class Escape(Scene):
     META = {
         "id": "escape", "fill": "rings", "name": "Побег из колец", "accent": "#FF2E88",
         "description": "Шар бьётся о вращающиеся кольца и вырывается сквозь щель — кольцо рассыпается.",
+        "look": {"palette": ["tide", ["tide", "tide", "ember"]]},
         "params": [
-            rng_("rings", "Колец", 3, 20, 1, 8, rand=[4, 14]),
-            rng_("inner", "Внутренний радиус", 40, 250, 5, 90, rand=[60, 140]),
-            rng_("spacing", "Шаг колец", 12, 60, 1, 30, rand=[18, 40]),
-            rng_("gap", "Размер щели, °", 15, 120, 1, 50, rand=[30, 70]),
-            rng_("spin", "Вращение, °/с", 0, 360, 5, 90, rand=[40, 180]),
-            rng_("shift", "Спиральный сдвиг, °", 0, 90, 1, 15, rand=[0, 40]),
-            bool_("alt", "Встречное вращение", True),
+            rng_("rings", "Колец", 3, 24, 1, 18, rand=[14, 20]),
+            rng_("inner", "Внутренний радиус", 40, 250, 5, 130, rand=[110, 150]),
+            rng_("spacing", "Шаг колец", 12, 60, 1, 18, rand=[16, 20]),
+            rng_("gap", "Размер щели, °", 15, 120, 1, 46, rand=[36, 60]),
+            rng_("spin", "Вращение, °/с", 0, 360, 5, 60, rand=[40, 90]),
+            rng_("shift", "Спиральный сдвиг, °", 0, 90, 1, 16, rand=[10, 26]),
+            bool_("alt", "Встречное вращение", False, rand=False),
             rng_("gravity", "Гравитация", 0, 2000, 10, 0, rand=[0, 900]),
-            rng_("speed", "Скорость шара", 200, 1600, 10, 700, rand=[450, 1000]),
-            rng_("ball", "Размер шара", 6, 40, 1, 14, rand=[9, 22]),
-            rng_("balls", "Шаров", 1, 5, 1, 1, rand=[1, 3]),
-            rng_("grow", "Рост за удар", 0, 3, 0.1, 0, rand=[0, 0.6]),
-            rng_("thick", "Толщина кольца", 2, 14, 1, 6, rand=[3, 9]),
-            bool_("gradient", "Цвет переходит по кольцам", False),
+            rng_("speed", "Скорость шара", 200, 1600, 10, 950, rand=[850, 1100]),
+            rng_("ball", "Размер шара", 6, 40, 1, 14, rand=[13, 16]),
+            rng_("balls", "Шаров", 1, 5, 1, 1, rand=[1, 1]),
+            rng_("grow", "Рост за удар", 0, 3, 0.1, 0, rand=[0, 0]),
+            rng_("thick", "Толщина кольца", 2, 14, 1, 4, rand=[3, 4]),
+            bool_("gradient", "Цвет переходит по кольцам", True, rand=False),
         ],
     }
 
@@ -45,7 +46,9 @@ class Escape(Scene):
     def setup(self):
         p, s, r = self.p, self.s, self.rng
         self.n = int(p["rings"])
-        self.R = _fit_rings(self.n, p["inner"] * s, p["spacing"] * s, min(self.W, self.H) / 2 - 24 * s)
+        lim = min(self.W, self.H) / 2 - 24 * s
+        inner = max(p["inner"] * s, min(lim * 0.6, lim - (self.n - 1) * p["spacing"] * s))     # few rings: still a big picture
+        self.R = _fit_rings(self.n, inner, p["spacing"] * s, lim)
         self.th = max(2.0, p["thick"] * s)
         self.k = 0
         self.phase = r.random() * TAU
@@ -54,7 +57,7 @@ class Escape(Scene):
         self.g = p["gravity"] * s
         self.v0 = p["speed"] * s
         sp = self.R[1] - self.R[0] if self.n > 1 else self.R[0]
-        self.rmax = min(60 * s, self.R[0] * 0.5, (sp - self.th) * 0.45)     # a ball never spans two rings
+        self.rmax = min(60 * s, self.R[0] * 0.5, (sp - self.th) * 0.85)     # a ball fits between two rings
         self.balls = []
         for i in range(int(p["balls"])):
             a = r.random() * TAU
@@ -71,7 +74,7 @@ class Escape(Scene):
 
     def gap(self):
         e = self.ease if self.ease >= 0.5 else 0.5 - (0.5 - self.ease) * 3.0     # far ahead: the gaps close
-        return clamp(math.radians(self.p["gap"]) * clamp(e, 0.05, 1.6), 0.05, 5.0)
+        return clamp(math.radians(self.p["gap"]) * clamp(e, 0.05, 2.4), 0.05, 5.0)
 
     def progress(self):
         return self.k / self.n
@@ -92,7 +95,7 @@ class Escape(Scene):
         d = math.hypot(dx, dy) or 1e-9
         if d + r < R - th / 2:
             return
-        if d - r > R + th / 2:
+        if d > R + th / 2:
             self.break_ring(self.k)
             return
         rel = wrap(math.atan2(dy, dx) - self.ring_angle(self.k))
@@ -144,8 +147,7 @@ class Escape(Scene):
             cv.arc(self.cx, self.cy, self.R[i], a + gap / 2, a + TAU - gap / 2, self.ring_color(i), self.th)
         for b in self.balls:
             c = WHITE if self.p["gradient"] else self.col(b[5] + 2)
-            cv.circle(b[0], b[1], b[4], c)
-            cv.circle(b[0], b[1], b[4] * 0.55, mix(c, WHITE, 0.7))
+            cv.ball(b[0], b[1], b[4], c, 0.55)
         self.fx.draw(cv, self.t)
 
 
@@ -304,8 +306,7 @@ class Comet(Scene):
             x0, y0 = self.tail[i - 1]
             x1, y1 = self.tail[i]
             cv.line(x0, y0, x1, y1, dim(mix(head, WHITE, f * 0.4), 0.15 + 0.85 * f), max(1.0, self.r * 1.8 * f))
-        cv.circle(self.x, self.y, self.r, head)
-        cv.circle(self.x, self.y, self.r * 0.6, WHITE)
+        cv.ball(self.x, self.y, self.r, head, 0.6)
         self.fx.draw(cv, self.t)
 
 
@@ -420,8 +421,7 @@ class Duplicator(Scene):
                 cv.arc(self.cx, self.cy, self.T, ta - self.span / 2, ta + self.span / 2, self.col(j), self.th)
         for (x, y), ci in zip(self.pos, self.ci):
             c = self.col(ci + 2)
-            cv.circle(x, y, self.r, c)
-            cv.circle(x, y, self.r * 0.45, mix(c, WHITE, 0.7))
+            cv.ball(x, y, self.r, c, 0.45)
         cv.text(str(len(self.pos)), self.cx, self.cy, 46 * self.s,
                 WHITE if self.t - self.flash > 0.4 else self.col(1))
         self.fx.draw(cv, self.t)

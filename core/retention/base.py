@@ -1,4 +1,4 @@
-"""What every scene shares: the clock, sound events, the climax, the pace governor and flying debris.
+"""What every scene shares: the clock, events, the climax, the pace governor and flying debris.
 
 A scene is stepped at a fixed PHYS_HZ, so the same seed gives the same physics at 30 or 60 fps.
 Drawing never touches the random generator: a dry run without drawing stays identical to the real one."""

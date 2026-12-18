@@ -2,6 +2,7 @@
 
     pythonw worker.py run <task.json>        a whole run (pipeline.Job)
     pythonw worker.py rerender <task.json>   re-render one edited clip
+    pythonw worker.py test <task.json>       a few seconds with the chosen look, to see the real picture
     pythonw worker.py live <task.json>       record a live stream and clip it while it is on (core/live.py)
 
 <task.json> holds the arguments plus "state" (a JSON file this process keeps rewriting with its progress)
@@ -80,6 +81,23 @@ def rerender(task):
     write_state(task["state"], st)
 
 
+def test(task):
+    from core import render
+    st = {"running": True, "progress": 0.0, "error": "", "done": False}
+    write_state(task["state"], st)
+
+    def progress(p):
+        st["progress"] = round(p, 3)
+        write_state(task["state"], st)
+    try:
+        render.render(task["clip"], task["settings"], task["out"], progress)
+    except Exception as e:
+        log_exc("test failed")
+        st["error"] = str(e) or type(e).__name__
+    st.update(running=False, done=True, progress=1.0)
+    write_state(task["state"], st)
+
+
 def main():
     mode, task_file = sys.argv[1], sys.argv[2]
     task = json.loads(Path(task_file).read_text(encoding="utf-8"))
@@ -87,7 +105,7 @@ def main():
     paths.add_tools_to_path(s)
     log(f"worker {mode} started (pid {os.getpid()})")
     try:
-        {"run": run, "rerender": rerender, "live": live}[mode](task)
+        {"run": run, "rerender": rerender, "live": live, "test": test}[mode](task)
     except Exception as e:
         log_exc(f"worker {mode} crashed")
         write_state(task["state"], {"running": False, "done": True, "error": str(e) or type(e).__name__,

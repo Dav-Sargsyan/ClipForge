@@ -22,8 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, censor, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring,
-               settings as cfg, sources, transcribe)
+from . import (audio, censor, chat, compose, events, facecam, learn, montage, paths, presets, projects, render,
+               scoring, settings as cfg, sources, transcribe)
 from .log import log, log_exc
 from .pipeline import MARGIN, _spare, apply_style, run_style
 from .projects import safe_name, save_project
@@ -592,6 +592,8 @@ class LiveJob:
         pid = self.preset or (presets.for_channel(s, key) if key else None)
         if pid:
             s = presets.apply(s, pid)
+        if not self.over.get("zones", True):
+            self.over.pop("zones")   # none drawn: the channel's own stay
         if self.over:
             s = cfg.with_focus(dict(s, **self.over), self.over.get("focus"))
         self.s = s
@@ -744,6 +746,8 @@ class LiveJob:
         chosen = scoring.pick(cands, want, s_eff)
         for c in chosen:
             censor.clean_clip(c, s.get("sub_censor"))
+            c["ev"] = montage.tracks(ev, c["start"] - a0, c["end"] - a0)
+            c["ev"]["from"] += a0
         self.carry -= len(chosen)
         self.pending.extend(chosen)
         spare = [_spare(c) for c in cands if all(c is not o for o in chosen) and not c.get("skip")]

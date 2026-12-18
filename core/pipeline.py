@@ -11,7 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (audio, censor, chat, compose, events, facecam, learn, paths, presets, projects, render, scoring, settings as cfg,
+from . import (audio, censor, chat, compose, events, facecam, learn, montage, paths, presets, projects, render, scoring,
+               settings as cfg,
                sources, transcribe)
 from .projects import STAGES, load_project, safe_name, save_project  # noqa: F401
 from .log import log, log_exc
@@ -107,6 +108,8 @@ class Job:
         if pid:
             s = self.s = presets.apply(s, pid)
             log(f"preset: {pid}")
+        if not self.over.get("zones", True):
+            self.over.pop("zones")   # none drawn: the channel's own stay
         if self.over:
             s = self.s = cfg.with_focus(dict(s, **self.over), self.over.get("focus"))
             log(f"this run: {self.over}")
@@ -190,6 +193,7 @@ class Job:
             chosen = scoring.pick(cands, self.want, s_eff)
             for c in chosen:
                 censor.clean_clip(c, s.get("sub_censor"))
+                c["ev"] = montage.tracks(ev, c["start"], c["end"])
             log(f"chosen: {[(c['peak'], c['score'], c['title']) for c in chosen]}")
             self.spare = [_spare(c) for c in cands if all(c is not o for o in chosen) and not c.get("skip")][:30]
             self.curve = _curve(score, duration)
@@ -363,7 +367,8 @@ def _curve(score, duration, step=5):
 
 # the look of a run with a preset / start-page choices: the clips keep it, so a later re-render (which starts
 # from the settings) does not lose it
-STYLE_SKIP = ("layout", "facecam", "face_x", "game_x", "split_file", "split_offset", "ret_seed", "ret_params", "ret_file")
+STYLE_SKIP = ("layout", "facecam", "face_x", "game_x", "split_file", "split_offset", "ret_seed", "ret_params", "ret_file",
+              "hook_text")
 
 
 def run_style(base, s):

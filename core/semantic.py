@@ -107,6 +107,9 @@ AD_TERMS = [
     "promo code", "use code", "code", "sponsor", "sponsored", "link in", "link below", "description",
     "discount", "sign up", "affiliate", "giveaway", "download", "deposit", "bonus", "offer",
 ]
+CASINO_TERMS = ["казин", "слот", "бонуск", "фриспин", "депозит", "деп", "депнул", "занос", "букмекер", "фрибет", "вейджер",
+                "вагер", "рулетк", "спин", "максвин", "джекпот", "ставк", "бонус", "казик", "додеп", "casino", "slots",
+                "jackpot", "wager", "freespin"]
 SERVICE_TERMS = ["подписывайтесь", "подпишись", "подписаться", "лайк", "колокольчик", "донат", "спасибо за",
                  "subscribe", "like and", "follow", "donation", "thanks for the"]
 
@@ -194,6 +197,12 @@ def ad_score(ws, start, end):
         return 0.0          # one "ставка" or "бонус" is just a word, not an ad
     hits = sum(found.values()) + 0.5 * service
     return round(min(1.0, hits / max(3.0, len(toks) / 25.0)), 3)
+
+
+def casino(ws, start, end):
+    """The talk in [start, end] is about slots and deposits (two different words of it at least)."""
+    found = {h for h in (_hit(t, CASINO_TERMS) for t in tokens(" ".join(w["w"] for w in _inside(ws, start, end)))) if h}
+    return len(found) >= 2 or bool(found & {"казин", "казик", "casino", "фриспин", "бонуск", "додеп", "максвин"})
 
 
 def ad_blocks(ws, window=20.0, step=5.0, threshold=0.5):

@@ -113,7 +113,6 @@
         <button class="btn quiet" id="reseed" title="Тот же набор параметров, новая раскладка"><i class="ti ti-refresh"></i>Новый сид</button>
         <button class="btn quiet" id="replay"><i class="ti ti-player-skip-back"></i>Сначала</button>
         <button class="btn quiet" id="pause"><i class="ti ti-player-pause"></i><span>Пауза</span></button>
-        <button class="btn quiet" id="sound"><i class="ti ti-volume-off"></i>Звук</button>
         <span class="spacer"></span>
         <span class="desc" id="bigDesc"></span>
       </div>
@@ -155,7 +154,7 @@
   catch (e) { document.body.innerHTML = '<div class="err">Не удалось загрузить scenes.json: ' + e.message + '</div>'; return; }
 
   const scenes = RetentionPreview.scenes;
-  const state = { id: scenes[0].id, params: {}, seed: 7, duration: 15, sound: false };
+  const state = { id: scenes[0].id, params: {}, seed: 7, duration: 15 };
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 1600); };
   const newSeed = () => (Math.random() * 1e9) >>> 0;
 
@@ -169,7 +168,6 @@
 
   function apply() {
     big.opts.duration = state.duration;
-    big.opts.sound = state.sound;
     big.setScene(state.id, state.params, state.seed);
     const m = scenes.find((s) => s.id === state.id);
     $('bigName').textContent = m.name; $('bigName').style.color = m.accent;
@@ -241,11 +239,6 @@
   $('pause').onclick = () => {
     if (big.playing) { big.stop(); $('pause').innerHTML = '<i class="ti ti-player-play"></i><span>Пуск</span>'; }
     else { big.play(); $('pause').innerHTML = '<i class="ti ti-player-pause"></i><span>Пауза</span>'; }
-  };
-  $('sound').onclick = () => {
-    state.sound = !state.sound; big.opts.sound = state.sound;
-    $('sound').classList.toggle('on', state.sound);
-    $('sound').querySelector('.ti').className = 'ti ' + (state.sound ? 'ti-volume' : 'ti-volume-off');
   };
   $('dur').oninput = () => { $('durVal').textContent = $('dur').value + ' с'; };
   $('dur').onchange = () => { state.duration = Number($('dur').value); apply(); };

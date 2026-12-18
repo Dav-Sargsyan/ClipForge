@@ -3,7 +3,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from . import censor, compose, paths, projects, subtitles
+from . import censor, compose, montage, paths, projects, subtitles
 from .log import log
 from .sources import probe_local, run_ffmpeg
 
@@ -34,8 +34,8 @@ def _split_offset(clip, o, settings):
     return round(int(hashlib.md5(key.encode("utf-8")).hexdigest(), 16) % room / 10, 1)
 
 
-def prepare(clip, settings, animation=True, progress=None):
-    """The source size, the merged look and its layout. What the layout adds is fixed in the clip: the split
+def prepare(clip, settings, animation=True, progress=None, dur=None):
+    """The source size, the merged look and its layout; dur: the finished clip's length. What the layout adds is fixed in the clip: the split
     background and its start point; the satisfying animation (made now unless animation=False)."""
     seg = clip["seg_file"]
     _, W, H = probe_local(seg, settings)
@@ -43,19 +43,27 @@ def prepare(clip, settings, animation=True, progress=None):
         raise RuntimeError("В скачанном куске нет видео")
     o = compose.options(clip, settings)
     layout = compose.layout_of(clip, o)
+    if animation and o.get("follow") and (layout == "crop" or layout in compose.SPLIT_LIKE):
+        tr = clip.get("track")
+        if not tr or tr["a"] > clip["start"] + 0.05 or tr["b"] < clip["end"] - 0.05:
+            from . import follow
+            try:
+                clip["track"] = follow.track(seg, clip["seg_start"], clip["start"], clip["end"], clip["seg_end"], settings)
+            except Exception as e:      # the clip is made anyway, only the frame stands still
+                log(f"follow: {e}")
     if layout == "split":
         clip["split_file"] = compose.split_source(clip, o)
         clip.setdefault("split_offset", _split_offset(clip, o, settings))
     if layout == "retention":
         scene, seed, params = compose.ret_choice(clip, o)
-        dur = round(clip["end"] - clip["start"], 2)
+        dur = round(dur or clip["end"] - clip["start"], 2)
         size = (compose.OW, compose.bottom_h(o))
         clip.update(ret_scene=scene, ret_seed=seed, ret_params=params)
         old = clip.get("ret_file")
         if animation:
             from . import retention
             clip["ret_file"] = retention.render(scene, params, seed, duration=dur, size=size,
-                                                ffmpeg=paths.ffmpeg(settings), encoder=_ret_encoder(settings),
+                                                ffmpeg=paths.ffmpeg(settings), encoder=_ret_encoder(settings), icon=o.get("ret_icon"),
                                                 progress=progress)
         elif old and Path(old).is_file():
             pass   # keep the one made before (the still may differ a little if the look changed)
@@ -70,25 +78,33 @@ def _ret_encoder(settings):
 def render(clip, settings, out_mp4, progress=None, cancel=None):
     """clip: {"seg_file", "seg_start", "start", "end", "words", "layout", "facecam", "face_x", ...}"""
     out_mp4 = Path(out_mp4)
-    anim = compose.layout_of(clip, compose.options(clip, settings)) == "retention"
+    o = compose.options(clip, settings)
+    anim = compose.layout_of(clip, o) == "retention"
+    if montage.needs_sound(o):
+        montage.heard(clip, settings)   # laughter, screams, silences: what the cuts and zooms follow
+    plan = montage.plan(clip, o)
+    dur = plan["dur"]
     # with an animation to make: it takes the first half of the progress
-    W, H, o, layout = prepare(clip, settings, progress=(lambda p: progress(0.5 * p)) if anim and progress else None)
+    W, H, o, layout = prepare(clip, settings, dur=dur,
+                              progress=(lambda p: progress(0.5 * p)) if anim and progress else None)
     if anim and progress:
         whole = progress
         progress = lambda p: whole(0.5 + 0.5 * p)  # noqa: E731
-    offset = max(0.0, clip["start"] - clip["seg_start"])
-    dur = clip["end"] - clip["start"]
+    offset = max(0.0, plan["pieces"][0]["a"] - clip["seg_start"])
+    words = montage.words(clip.get("words"), plan)   # on the finished clip's clock
+    fps = 60 if _fps(clip["seg_file"], settings) > 40 else 30
+    has_audio = _has_audio(clip["seg_file"], settings)
     sub_opts = subtitles.merge(o, clip.get("subs"))
     ass = projects.side_file(out_mp4, ".ass")
     ass_name = None
-    if sub_opts.get("subtitles", True) and clip.get("words"):
-        ass.write_text(subtitles.build(clip["words"], clip["start"], clip["end"], sub_opts, layout,
+    if sub_opts.get("subtitles", True) and words:
+        ass.write_text(subtitles.build(words, 0.0, dur, sub_opts, layout,
                                        frame_h=compose.out_size(o)[1], auto_y=compose.subtitle_y(layout, o)),
                        encoding="utf-8")
         ass_name = f"{projects.SIDE}/{ass.name}"
     else:
         ass.unlink(missing_ok=True)
-    g, v = compose.build(clip, settings, W, H, offset, ass_name)
+    g, v = compose.build(clip, settings, W, H, offset, ass_name, plan=plan, fps=fps, has_audio=has_audio)
     q = int(settings.get("quality", 21))
     enc = settings.get("encoder", "auto")
     if enc == "nvenc" or (enc == "auto" and has_nvenc(settings)):
@@ -100,22 +116,19 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
     af = f"loudnorm=I={lufs}:TP=-1.5:LRA=11,afade=t=in:d=0.12,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
     tmp = out_mp4.with_name(out_mp4.stem + ".tmp.mp4")
     # swear words bleeped or muted (core/censor.py), by the words' timing
-    snd = censor.bleep_filter(g, clip.get("words"), clip["start"], clip["end"],
-                              subtitles.resolve(sub_opts).get("bleep")) if _has_audio(clip, settings) else None
-    if g.audio:
-        # the animation's clicks quietly under the stream's sound
-        k, vol = g.audio
-        g.chain(f"[{snd or '0:a:0'}]anull[am0];[{k}:a]volume={vol:.2f}[am1];[am0][am1]amix=inputs=2:duration=first:"
-                f"normalize=0,{af}[aout]")
-        amap = ["-map", "[aout]"]
-    elif snd:
+    snd = censor.bleep_filter(g, words, 0.0, dur, subtitles.resolve(sub_opts).get("bleep")) if has_audio else None
+    if has_audio:
+        snd = montage.sound(g, snd or g.aud, clip, o, plan, lambda f: _has_audio(f, settings))
+        if snd == "0:a:0":
+            snd = None   # the source's sound as it is
+    if snd:
         g.chain(f"[{snd}]{af}[aout]")
         amap = ["-map", "[aout]"]
     else:
         amap = ["-map", "0:a:0?", "-af", af]
     args = [*g.input_args(), "-t", f"{dur:.3f}", "-filter_complex", g.filter(), "-map", f"[{v}]",
             *amap, *venc, "-pix_fmt", "yuv420p",
-            "-r", "60" if _fps(clip["seg_file"], settings) > 40 else "30",
+            "-r", str(fps),
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", tmp]
     run_ffmpeg(args, settings, dur, progress, cancel, cwd=str(out_mp4.parent))
     tmp.replace(out_mp4)
@@ -123,9 +136,9 @@ def render(clip, settings, out_mp4, progress=None, cancel=None):
     return out_mp4
 
 
-def _has_audio(clip, settings):
+def _has_audio(file, settings):
     r = subprocess.run([paths.ffprobe(settings), "-v", "error", "-select_streams", "a:0", "-show_entries",
-                        "stream=index", "-of", "csv=p=0", str(clip["seg_file"])],
+                        "stream=index", "-of", "csv=p=0", str(file)],
                        capture_output=True, text=True, creationflags=0x08000000)
     return bool(r.stdout.strip())
 

@@ -505,8 +505,7 @@ class Spikes(Scene):
                         x = self.xl + q * sq
                         cv.rect(x, fy + rr * sq, min(x + sq, self.xr), fy + (rr + 1) * sq, WHITE)
         c = self.col(3)
-        cv.circle(self.x, self.y - cam, self.br, c)
-        cv.circle(self.x, self.y - cam, self.br * 0.5, mix(c, WHITE, 0.75))
+        cv.ball(self.x, self.y - cam, self.br, c, 0.5)
         cv.text("%d/%d" % (min(self.k, self.n), self.n), 24 * s, 40 * s, 26 * s, dim(WHITE, 0.85), align="left")
         self.fx_draw_cam(cv)
 

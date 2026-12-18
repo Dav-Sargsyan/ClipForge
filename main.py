@@ -23,7 +23,8 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import censor, compose, jobs, learn, llm, paths, presets, projects, publish, render, settings as cfg, subtitles, update  # noqa: E402
+from core import (censor, compose, jobs, learn, llm, montage, notify, paths, presets, projects, publish, render,  # noqa: E402
+                  settings as cfg, subtitles, telegram, update, watch)
 from core.log import log, log_exc  # noqa: E402
 
 APP_VERSION = paths.version()
@@ -175,7 +176,7 @@ def start_media_server(get_roots, api=None):
             html = (paths.UI / "index.html").read_text(encoding="utf-8")
             return html.replace('<script src="app.js">', SHIM + '<script src="app.js">')
 
-        @app.get("/<name:re:[\\w./-]+\\.(js|css|json|png|svg|ico|woff2?)>")
+        @app.get("/<name:re:[\\w./-]+\\.(js|css|json|png|jpg|mp4|svg|ico|woff2?)>")
         def ui_file(name):
             if ".." in name:
                 bottle.abort(403)
@@ -216,7 +217,7 @@ def start_media_server(get_roots, api=None):
 
 LITE = ("id", "n", "title", "score", "peak", "start", "end", "seg_start", "seg_end", "layout", "signals", "file",
         "rendered", "rating", "reasons")
-FULL = LITE + tuple(k for k in compose.LOOK_KEYS if k != "layout") + ("subs", "words", "publish")
+FULL = LITE + tuple(k for k in compose.LOOK_KEYS if k != "layout") + ("subs", "words", "publish", "track")
 
 
 class Api:
@@ -227,8 +228,14 @@ class Api:
         self._run_qid = None          # its item in the queue
         self._queue = jobs.Queue()
         self._pub_q = publish.Publisher()   # posting clips (YouTube, Upload-Post), its own thread
+        self._tg = telegram.Bot(self._tg_act, self._tg_link, self._tg_status, lambda: self._s)   # the user's Telegram bot
+        self._watch = watch.Watcher(lambda: self._s, self._watch_run, self._watch_live,      # channels cut by themselves
+                                    lambda: bool(self._live and self._live.alive()), self._notify)
         self._extra_roots = set()     # more folders the media server may serve (split backgrounds of clips)
+        self._sample = {"file": str(paths.UI / "example.mp4"), "len": 12.0, "cam": None}   # what the main screen shows
+        self._test = None
         self._setup = None            # the setup window before a run: the source and a piece for its preview
+        self._heard = {}              # what was heard in a piece, for clips made before 2.0
         self._run_clips = (None, 0, [])  # (project dir, project.json mtime, clip views): cache for state()
         self._edits = {}              # "folder|clip id" → {"running", "queued", "progress", "error", "clip"}
         self._edit_queue = queue.Queue()
@@ -288,7 +295,18 @@ class Api:
         if full:
             v["seg_url"] = media_url(c.get("seg_file"))
             v["look"] = self._look(c)   # the clip's look resolved over the settings: what the preview draws
+            v["heard"] = self._heard_of(c)
         return v
+
+    def _heard_of(self, c):
+        """Where it is quiet, loud, funny in a clip's piece (montage.heard): the preview cuts and zooms by it."""
+        if c.get("heard"):
+            return c["heard"]
+        key = (c.get("seg_file"), c.get("seg_start"))
+        if key not in self._heard:
+            ok = c.get("seg_file") and Path(c["seg_file"]).exists()
+            self._heard[key] = montage.heard(dict(c), self._s) if ok else None
+        return self._heard[key]
 
     def _project_view(self, proj):
         return {"dir": proj["dir"], "source": proj["source"], "created": proj.get("created"),
@@ -305,6 +323,25 @@ class Api:
                 "boxes": subtitles.BOXES, "censor": censor.MODES, "bleeps": censor.BLEEPS, "fonts": fonts, "version": APP_VERSION,
                 "layouts": compose.LAYOUTS, "formats": {k: v[0] for k, v in compose.FORMATS.items()},
                 "focus": cfg.FOCUS, "loudness": {k: v[0] for k, v in compose.LOUDNESS.items()}}
+
+    def home_sample(self):
+        """The piece of the latest clip: the main screen shows every setting on it until a link is given."""
+        for pr in projects.list_projects(self._s)[:6]:
+            try:
+                proj = projects.load_project(pr["dir"])
+                c = next((c for c in proj["clips"] if c.get("file") and Path(c.get("seg_file", "")).exists()), None)
+                if not c:
+                    continue
+                v = self._clip_view(c, full=True)
+                self._sample = {"file": c["seg_file"], "len": c["seg_end"] - c["seg_start"], "cam": c.get("facecam")}
+                lay = c.get("layout") if c.get("layout") in ("facecam", "blur", "crop", "full") else \
+                    "facecam" if c.get("facecam") else "blur"
+                return {**{k: v.get(k) for k in ("seg_url", "seg_start", "seg_end", "start", "end", "words", "heard", "title",
+                                                 "publish", "track")},
+                        "auto": {"layout": lay, "facecam": c.get("facecam"), "face_x": c.get("face_x", 0.5)}}
+            except Exception:
+                log_exc("home sample")
+        return None
 
     def sample_still(self):
         """A frame of the latest clip in its layout (no subtitles), for the subtitle preview in the settings."""
@@ -356,7 +393,8 @@ class Api:
 
     def reset_settings(self):
         keep = {"channels": self._s.get("channels", {}), "output_dir": self._s.get("output_dir", ""),
-                "llm_keys": self._s.get("llm_keys", {})}
+                "llm_keys": self._s.get("llm_keys", {}),
+                **{k: self._s.get(k) for k in ("pub_mode", "auto_pub_targets", "tg_send") if k in self._s}}
         self._s = {**cfg.DEFAULTS, **keep}
         cfg.save(self._s)
         return self._pub()
@@ -500,17 +538,64 @@ class Api:
         self._extra_roots.add(str(Path(path).parent))
         return media_url(path)
 
-    def overlays_all(self, folder, clip_id, ovs):
-        """The same text and pictures on every other clip of the run (they are re-rendered one by one)."""
-        proj = projects.load_project(folder)
-        for o in proj["clips"]:
-            if o["id"] != clip_id and o.get("file"):
-                self.rerender(folder, o["id"], {"overlays": ovs})
+    def pick_music(self, folder=False):
+        import webview
+        if folder:
+            return self._dialog(webview.FileDialog.FOLDER)
+        return self._dialog(webview.FileDialog.OPEN, ("Музыка (*.mp3;*.m4a;*.aac;*.wav;*.ogg;*.opus;*.flac)", "Все файлы (*.*)"))
+
+    def music_url(self, path):
+        """A playable link to the music (a folder → one of its files)."""
+        src = montage.music_file({}, {"music": path})
+        if not src:
+            return ""
+        self._extra_roots.add(str(Path(src).parent))
+        return media_url(src)
+
+    # somebody else's ads on the stream
+    def find_zones(self, folder, clip_id):
+        from core import zones
+        if folder:
+            c = self._clip(folder, clip_id)
+            file, length, cam = c["seg_file"], c["seg_end"] - c["seg_start"], c.get("facecam")
+        elif self._setup and self._setup.get("sample"):
+            smp = self._setup["sample"]
+            file, length, cam = smp["file"], smp["len"], (self._setup.get("auto") or {}).get("facecam")
+        else:
+            file, length, cam = self._sample["file"], self._sample["len"], self._sample["cam"]
+        return zones.find(file, length, cam)
+
+    def channel_zones(self, key, zones):
+        """Places hidden on every stream of a channel."""
+        self._s.setdefault("channels", {}).setdefault(key, {})["zones"] = zones or []
+        cfg.save(self._s)
         return True
 
-    def overlays_default(self, ovs):
-        self._s["overlays"] = ovs or []
-        cfg.save(self._s)
+    def restyle(self, folder, clip_id, pid):
+        """A clip made again in one of the styles; its frame, texts, ad and hidden places stay."""
+        p = presets.get(pid)
+        if not p:
+            return {"error": "Стиль не найден"}
+        c, v = self._clip(folder, clip_id), p["values"]
+        look = {k: x for k, x in v.items() if k in compose.LOOK_KEYS and k not in ("ad", "zones", "music", "music_vol", "overlays")}
+        if look.get("layout") == "auto" or (look.get("layout") == "facecam" and not c.get("facecam")):
+            look.pop("layout")
+        if look.get("ret_scene") == "random":
+            look["ret_scene"] = None
+        look["subs"] = {**(c.get("subs") or {}), **{k: x for k, x in v.items() if k in presets.SUBS}}
+        return self.rerender(folder, clip_id, look)
+
+    def style_all(self, folder, clip_id):
+        """The other clips of the run get this clip's look, subtitles and edit; what belongs to one clip stays."""
+        proj = projects.load_project(folder)
+        c = next(c for c in proj["clips"] if c["id"] == clip_id)
+        o = compose.options(c, self._s)
+        own = ("split_file", "split_offset", "ret_seed", "ret_params", "ret_file", "hook_text", "ret_scene")
+        look = {k: o.get(k) for k in compose.LOOK_KEYS if k not in own}
+        look.update(layout=compose.layout_of(c, o), subs={k: (c.get("subs") or {}).get(k, self._s.get(k)) for k in presets.SUBS})
+        for other in proj["clips"]:
+            if other["id"] != clip_id and other.get("file"):
+                self.rerender(folder, other["id"], look)
         return True
 
     def split_url(self, path=None):
@@ -536,6 +621,7 @@ class Api:
 
     def setup_close(self):
         self._setup = None
+        self.test_stop()
         return True
 
     def _setup_work(self, st, text, mode):
@@ -580,7 +666,8 @@ class Api:
             if self._setup is not st:
                 return
             real = sources.probe_local(out, self._s)[0] or 14
-            st["sample"] = {"url": media_url(out), "file": str(out), "len": round(real, 2)}
+            heard = montage.heard({"seg_file": str(out), "seg_start": 0, "start": 0, "end": real}, self._s)
+            st["sample"] = {"url": media_url(out), "file": str(out), "len": round(real, 2), "heard": heard}
             st["stage"] = "faces"
             from core import facecam
             st["auto"] = facecam.detect([(str(out), [real * k for k in (0.2, 0.45, 0.7, 0.9)])])
@@ -592,6 +679,46 @@ class Api:
             else:
                 st.update(stage="error", error=str(e) or type(e).__name__)
 
+    def test_start(self, clip, look):
+        """A few seconds with the chosen look made for real: what the preview promises against what comes out."""
+        if self._test and self._test.alive():
+            return {"error": "Проверка уже идёт"}
+        st = self._setup
+        src = st["sample"]["file"] if st and st.get("sample") else self._sample["file"]
+        c = {k: clip[k] for k in ("seg_start", "seg_end", "start", "end", "words", "heard", "title", "publish", "track") if clip.get(k) is not None}
+        c.update(id="test", n=1, seg_file=src)
+        c.update({k: v for k, v in (look or {}).items() if k in compose.LOOK_KEYS})
+        c["subs"] = {k: v for k, v in (look or {}).items() if k in presets.SUBS}
+        self._test_out = paths.DATA / "setup" / f"test_{uuid.uuid4().hex[:6]}.mp4"
+        self._test_out.parent.mkdir(parents=True, exist_ok=True)
+        for f in self._test_out.parent.glob("**/test_*"):
+            try:
+                f.unlink()
+            except OSError:
+                pass    # still open in the page
+        self._test = Worker("test", {"clip": c, "settings": dict(self._s, ret_params=(look or {}).get("ret_params") or self._s.get("ret_params")),
+                                     "out": str(self._test_out)})
+        return {"ok": True}
+
+    def test_state(self):
+        if not self._test:
+            return {"done": True, "error": "Проверка не запущена"}
+        st = self._test.state() or {"progress": 0}
+        out = {k: st.get(k) for k in ("progress", "done", "error")}
+        if st.get("done"):
+            self._test.cleanup()
+            self._test = None
+            if not st.get("error"):
+                out["url"] = media_url(self._test_out)
+        return out
+
+    def test_stop(self):
+        if self._test:
+            self._test.kill()
+            self._test.cleanup()
+            self._test = None
+        return True
+
     def _setup_at(self, dur):
         """Where the preview piece is taken: past the intro, about a third into the video."""
         a = max(min(float(self._s.get("skip_start") or 0), dur * 0.5), dur * 0.33)
@@ -599,10 +726,12 @@ class Api:
 
     def setup_frame(self, at):
         st = self._setup
-        if not st or not st.get("sample"):
-            return ""
-        out = paths.DATA / "setup" / f"frame_{st['tok']}.jpg"
-        render.frame(st["sample"]["file"], float(at), self._s, out)
+        if st and st.get("sample"):
+            out, src = paths.DATA / "setup" / f"frame_{st['tok']}.jpg", st["sample"]["file"]
+        else:
+            out, src = paths.DATA / "setup" / "frame_sample.jpg", self._sample["file"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        render.frame(src, float(at), self._s, out)
         return media_url(out)
 
     def setup_remember(self, look):
@@ -671,7 +800,9 @@ class Api:
                                            project=st.get("project"), clips=clips)
                         self._finished_at = time.time()
                         if state == "done" and st.get("project"):
-                            self._auto_publish(st["project"])
+                            self._run_done(st["project"], clips, item)
+                        elif state == "error":
+                            self._notify("Нарезка не вышла", item.get("title") or item["text"])
                         if state == "stopped":
                             self._queue.paused = True   # «stop» stops the queue too, not only this run
                         log(f"run {state}: {item['text']}")
@@ -729,6 +860,122 @@ class Api:
         publish.save_keys(up_user=user)
         return publish.status()
 
+    # Telegram (core/telegram.py): the user's own bot
+    def tg_status(self):
+        return self._tg.view()
+
+    def tg_connect(self, token):
+        try:
+            return self._tg.connect(token)
+        except telegram.TgError as e:
+            return {"error": str(e)}
+
+    def tg_disconnect(self):
+        return self._tg.disconnect()
+
+    def tg_send(self, folder, ids):
+        clips = [self._clip(folder, i) for i in ids]
+        if not self._tg.view()["connected"]:
+            return {"error": "Сначала подключи Телеграм на странице «Публикация»"}
+        threading.Thread(target=self._tg_clips, args=(folder, clips), daemon=True).start()
+        return {"ok": True}
+
+    def _tg_clips(self, folder, clips):
+        for c in clips:
+            try:
+                self._tg.send_clip(folder, c)
+            except Exception:
+                log_exc("telegram clip")
+
+    def _tg_act(self, what, folder, clip_id):
+        """A button under a clip in the chat."""
+        c = self._clip(folder, clip_id)
+        if what == "delete":
+            self.delete_clip(folder, clip_id)
+            return "Удалил"
+        targets = self._pub_targets()
+        if not targets:
+            raise ValueError("Сначала подключи аккаунт: программа, «Публикация», «Аккаунты»")
+        if self._pub_q.for_clip(c["file"]):
+            raise ValueError("Этот клип уже в плане публикации")
+        if what == "publish":
+            self._pub_q.add(c["file"], folder, clip_id, targets, publish.texts(c), None, self._s.get("auto_pub_privacy") or "public")
+            return "Публикую"
+        self._plan(folder, [c], targets, False)
+        return "Поставил в план"
+
+    def _tg_link(self, text):
+        r = self.start(text, {"preset": "", "over": {}})
+        return "Поставил в очередь" if r["queued"] else "Начинаю нарезку. Клипы пришлю сюда"
+
+    def _tg_status(self):
+        out = []
+        st = self._run.state() if self._run and self._run.alive() else None
+        if st:
+            out.append(f"Нарезаю: {st.get('title') or 'видео'}. {st.get('label') or ''} {round(100 * (st.get('progress') or 0))}%")
+        lv = self._live.state() if self._live and self._live.alive() else None
+        if lv:
+            out.append(f"Режу эфир: {lv.get('title') or ''}. Клипов: {lv.get('clips') or 0}")
+        n = sum(1 for i in self._queue.view()["items"] if i["state"] == "waiting")
+        if n:
+            out.append(f"В очереди: {n}")
+        return "\n".join(out) or "Сейчас ничего не делаю. Пришли ссылку на стрим."
+
+    # channels watched by themselves (core/watch.py)
+    def streamers(self):
+        return {"list": [dict(s, seen=None, busy=self._watch.busy == s["id"]) for s in self._watch.list], "today": self._watch.today(),
+                "autostart": notify.autostart(), "presets": [{"id": p["id"], "name": p["name"]} for p in presets.list_all()]}
+
+    def streamer_add(self, url):
+        try:
+            self._watch.add(url)
+        except ValueError as e:
+            return {"error": str(e)}
+        return self.streamers()
+
+    def streamer_set(self, sid, changes):
+        self._watch.set(sid, changes or {})
+        return self.streamers()
+
+    def streamer_remove(self, sid):
+        self._watch.remove(sid)
+        return self.streamers()
+
+    def streamer_check(self, sid):
+        self._watch.check(sid)
+        return True
+
+    def autostart(self, on):
+        return notify.set_autostart(bool(on))
+
+    def _watch_opts(self, s):
+        """A run of a watched channel: its style, with the settings of the main screen under it."""
+        return {"preset": s.get("preset") or "", "over": {}, "clips": int(s.get("clips") or 0) or None, "publish": s.get("publish") or ""}
+
+    def _watch_run(self, s, url, title):
+        self.start(url, self._watch_opts(s))
+
+    def _watch_live(self, s):
+        r = self.live_start(s["url"] + ("/live" if s["kind"] == "youtube" else ""), self._watch_opts(s))
+        if r.get("error"):
+            raise ValueError(r["error"])
+
+    def _notify(self, title, text=""):
+        if self._s.get("notify", True) and self._window is not None:
+            notify.toast(title, text)
+
+    def _run_done(self, folder, clips, item):
+        """A run has ended well: tell the user, post or offer the clips, send them to the chat."""
+        n = self._auto_publish(folder, (item.get("opts") or {}).get("publish") or "")
+        offered = n and ((item.get("opts") or {}).get("publish") or self._s.get("pub_mode")) == "ask"
+        self._notify("Клипы готовы: " + str(clips), (item.get("title") or "") + (". Выбери, что опубликовать" if offered else ""))
+        if self._s.get("tg_send", True) and self._tg.view()["connected"]:
+            proj = projects.load_project(folder)
+            self._tg_clips_later(folder, [c for c in proj["clips"] if c.get("file")])
+
+    def _tg_clips_later(self, folder, clips):
+        threading.Thread(target=self._tg_clips, args=(folder, clips), daemon=True).start()
+
     def _clip(self, folder, clip_id):
         proj = projects.load_project(folder)
         return next(c for c in proj["clips"] if c["id"] == clip_id)
@@ -747,9 +994,9 @@ class Api:
             return {"error": "Выбери, куда публиковать"}
         st = publish.status()
         if "youtube" in targets and not st["youtube"]["connected"]:
-            return {"error": "YouTube не подключён: Настройки → Публикация"}
+            return {"error": "YouTube не подключён: страница «Публикация», «Аккаунты»"}
         if any(t in targets for t in ("tiktok", "instagram")) and not st["uploadpost"]["connected"]:
-            return {"error": "TikTok и Instagram публикуются через Upload-Post: подключи его в настройках"}
+            return {"error": "TikTok и Instagram публикуются через Upload-Post: подключи его на странице «Публикация»"}
         t = publish.texts(c)
         if o.get("title"):
             t["title"] = t["youtube"]["title"] = o["title"][:100]
@@ -775,6 +1022,45 @@ class Api:
     def publish_list(self):
         return self._pub_q.view()
 
+    def publish_plan(self):
+        """Everything for the «Публикация» page."""
+        out = []
+        for p in self._pub_q.view(300):
+            ok = Path(p["file"]).exists()
+            if p.get("hold") and not ok:
+                continue    # the clip was deleted before it was approved
+            thumb = projects.side_file(Path(p["file"]), ".jpg")
+            out.append({**{k: p.get(k) for k in ("id", "file", "title", "when", "created", "targets", "folder", "clip_id", "hold")},
+                        "url": media_url(p["file"]) if ok else "", "thumb": media_url(thumb) if thumb.exists() else ""})
+        return {"posts": out, "mode": self._s.get("pub_mode") or "off", "can": bool(self._pub_targets())}
+
+    def publish_approve(self, ids, now=False):
+        self._pub_q.approve(ids or [], now)
+        return self.publish_plan()
+
+    def publish_reject(self, ids):
+        for i in ids or []:
+            self._pub_q.remove(i)
+        return self.publish_plan()
+
+    def publish_move(self, pid, when):
+        try:
+            t = publish.parse(when)
+            t = t if t.tzinfo else t.astimezone()
+            if t.timestamp() < time.time() + 15 * 60:
+                return {"error": "Время публикации: хотя бы через 15 минут"}
+            self._pub_q.move(pid, publish.iso(t))
+        except (ValueError, publish.PublishError) as e:
+            return {"error": str(e)}
+        return self.publish_plan()
+
+    def publish_many(self, folder, ids):
+        """The marked clips of a run go into the plan: approved right away, each at its own time."""
+        targets = self._pub_targets()
+        if not targets:
+            return {"error": "Сначала подключи аккаунт на странице «Публикация»"}
+        return {"ok": True, "n": self._plan(folder, [self._clip(folder, i) for i in ids], targets, False)}
+
     def publish_retry(self, pid):
         self._pub_q.retry(pid)
         return self._pub_q.view()
@@ -783,16 +1069,33 @@ class Api:
         self._pub_q.remove(pid)
         return self._pub_q.view()
 
-    def _auto_publish(self, folder):
-        """After a run (and while a stream is clipped live): post the new clips by the «автопубликация»
-        setting, spread over time. Calling it again posts only clips that have no post yet."""
+    def _pub_targets(self):
+        """The chosen platforms that are connected."""
+        st = publish.status()
+        return [t for t in (self._s.get("auto_pub_targets") or ["youtube"])
+                if (t == "youtube" and st["youtube"]["connected"]) or (t != "youtube" and st["uploadpost"]["connected"])]
+
+    def _plan(self, folder, clips, targets, hold):
+        """Clips into the plan, each at the next free time. Those that are there already are left alone."""
         s = self._s
-        mode = s.get("auto_pub") or "off"
+        new = [c for c in clips if c.get("file") and not self._pub_q.for_clip(c["file"])]
+        paces = {}      # platforms with the same number of posts a day go together
+        for t in targets:
+            paces.setdefault(int((s.get("pub_pace") or {}).get(t) or s.get("pub_per_day", 4)), []).append(t)
+        for per_day, group in paces.items():
+            times = publish.slots(len(new), per_day, s.get("pub_from", 12), s.get("pub_to", 22), self._pub_q.taken(group))
+            for c, when in zip(new, times):
+                self._pub_q.add(c["file"], folder, c["id"], group, publish.texts(c), when, s.get("auto_pub_privacy") or "public", hold)
+        return len(new)
+
+    def _auto_publish(self, folder, mode=""):
+        """After a run (and while a stream is clipped live): put the new clips into the plan, to be approved or at once.
+        Calling it again takes only clips that have no post yet. mode: a watched channel's own choice."""
+        s = self._s
+        mode = mode or s.get("pub_mode") or "off"
         if mode == "off":
             return 0
-        st = publish.status()
-        targets = [t for t in (s.get("auto_pub_targets") or ["youtube"])
-                   if (t == "youtube" and st["youtube"]["connected"]) or (t != "youtube" and st["uploadpost"]["connected"])]
+        targets = self._pub_targets()
         if not targets:
             log("auto publish: nothing connected")
             return 0
@@ -802,18 +1105,15 @@ class Api:
             return 0
         clips = [c for c in proj.get("clips", []) if c.get("file") and Path(c["file"]).exists()
                  and c.get("rating") != "dislike"]
-        if mode == "best":
-            clips = sorted(clips, key=lambda c: -float(c.get("score") or 0))[:int(s.get("auto_pub_count") or 3)]
-        new = [c for c in clips if not self._pub_q.for_clip(c["file"])]
-        if not new:
-            return 0
-        times = publish.slots(len(new), float(s.get("auto_pub_first", 1)), float(s.get("auto_pub_every", 3)),
-                              self._pub_q.last_slot())
-        for c, when in zip(sorted(new, key=lambda c: c["start"]), times):
-            self._pub_q.add(c["file"], folder, c["id"], targets, publish.texts(c), when,
-                            s.get("auto_pub_privacy") or "public")
-        log(f"auto publish: {len(new)} clips of {folder}")
-        return len(new)
+        if s.get("auto_pub", "best") == "best":
+            n = int(s.get("auto_pub_count") or 3)
+            done = sum(1 for c in clips if self._pub_q.for_clip(c["file"]))     # while live: not more than that in all
+            clips = [c for c in sorted(clips, key=lambda c: -float(c.get("score") or 0)) if not self._pub_q.for_clip(c["file"])]
+            clips = clips[:max(0, n - done)]
+        n = self._plan(folder, sorted(clips, key=lambda c: c["start"]), targets, mode == "ask")
+        if n:
+            log(f"publish plan: {n} clips of {folder} ({mode})")
+        return n
 
     def _auto_live(self):
         lv = self._live
@@ -824,9 +1124,13 @@ class Api:
         lv.pub_at = time.time()
         st = lv.state() or {}
         if st.get("project"):
-            self._auto_publish(st["project"])
+            self._auto_publish(st["project"], lv.publish)
         if not lv.alive():
             lv.pub_done = True
+            if st.get("clips"):
+                self._notify("Эфир нарезан", f"Клипов: {st['clips']}. {st.get('title') or ''}")
+                if self._s.get("tg_send", True) and self._tg.view()["connected"] and st.get("project"):
+                    self._tg_clips_later(st["project"], [c for c in projects.load_project(st["project"])["clips"] if c.get("file")])
 
     # a live stream (core/live.py): recorded and clipped while it is on, beside the queue
     def live_start(self, text, opts=None):
@@ -840,6 +1144,7 @@ class Api:
             self._live.cleanup()
         self._live = Worker("live", {"text": text, "settings": self._s, "preset": o.get("preset") or "",
                                      "over": o.get("over") or {}})
+        self._live.publish = o.get("publish") or ""
         log(f"live started: {text}")
         return {"ok": True}
 
@@ -1091,7 +1396,7 @@ class Api:
 
     LINKS = ("https://console.cloud.google.com/", "https://app.upload-post.com/", "https://www.upload-post.com/",
              "https://youtube.com/", "https://www.youtube.com/", "https://studio.youtube.com/", "https://www.tiktok.com/",
-             "https://www.instagram.com/")
+             "https://www.instagram.com/", "https://t.me/")
 
     def open_link(self, url):
         """A web page in the user's browser: only the pages the publishing setup and the posts link to."""
@@ -1247,7 +1552,7 @@ def main():
     # frameless: our own title bar in the page (.pywebview-drag-region), never smaller than the start size
     window = webview.create_window("ClipForge", str(paths.UI / "index.html"), js_api=api, width=w, height=h,
                                    x=x, y=y, min_size=(w, h), frameless=True, easy_drag=False, shadow=True,
-                                   background_color="#14161B")
+                                   background_color="#14161B", minimized="--min" in sys.argv)
     api._window = window
     window.events.maximized += lambda: api._set_max(True)
     window.events.restored += lambda: api._set_max(False)

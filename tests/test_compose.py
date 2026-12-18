@@ -62,12 +62,11 @@ class Compose(unittest.TestCase):
         return s
 
     def test_retention_layout(self):
-        """«Стрим + залипалка»: the animation is made for the clip (its length, the lower part's size), its
-        clicks are mixed in, the choice is fixed in the clip; a still doesn't wait for the animation."""
+        """«Стрим + залипалка»: the animation is made for the clip (its length, the lower part's size), the choice is fixed in the clip; a still doesn't wait for the animation."""
         from core import retention
         out = self.tmp / "ret.mp4"
         c = self.clip(layout="retention")
-        s = self.settings(ret_scene="plinko", format="4:5", split_share=0.6, ret_volume=0.3)
+        s = self.settings(ret_scene="plinko", format="4:5", split_share=0.6)
         render.render(c, s, out)
         self.assertEqual(probe(out)[:2], (1080, 1350))
         self.assertAlmostEqual(probe(out)[2], 3.0, delta=0.25)

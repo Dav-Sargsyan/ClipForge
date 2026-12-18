@@ -38,10 +38,31 @@ DEFAULTS = {
     "split_zoom": 1.0,           # split layout: >1 zooms the stream in
     "split_x": 0.5,              # split layout: which part of the stream to keep, 0..1
     "ret_scene": "random",       # retention layout: the satisfying animation (core/retention), "random" = per clip
-    "ret_random_params": True,   # each clip its own random parameters of the scene (a different look every time)
-    "ret_params": {},            # {scene id: {param: value}} when not random
+    "ret_params": {},            # {scene id: {param: value}} tuned by the user; other scenes look different in every clip
+    "ret_pool": [],              # scenes «random» picks from ([] = all)
+    "ret_text": "",              # a question over the animation («сможет выбраться?»)
+    "ret_icon": "",              # a picture on the ball instead of a plain one
     "overlays": [],              # pictures and text over every new clip (core/overlays.py)
-    "ret_volume": 0.0,           # its clicks under the stream's sound (0 = off)
+    # the edit (core/montage.py)
+    "hook": "off",               # the clip's title over the picture: off | start (4 seconds) | all
+    "hook_style": "white",       # montage.HOOK_STYLES
+    "hook_y": 0.0,               # 0 = by itself (montage.hook_y)
+    "hook_size": 62,
+    "part": False,               # «Часть N»
+    "follow": True,              # the frame goes after the face when the camera is the whole picture
+    "teaser": False,             # the brightest seconds first
+    "zoom": "off",               # on laughter and screams: off | soft | strong
+    "shake": False,              # on shots and screams
+    "pauses": "off",             # cut silences out: off | soft | hard
+    "bar": False,                # a progress bar at the bottom
+    "bar_color": "#FFE500",
+    "tone": "none",              # montage.TONES
+    "vignette": False,
+    "particles": "none",         # montage.PARTICLES
+    "music": "",                 # a file, or a folder to pick one per clip
+    "music_vol": 0.2,
+    "ad": {},                    # {"on", "file", "len", "at", "freeze", "bg", "w", "y", "key", ..., "mark", "sound"}
+    "zones": [],                 # hidden parts of the source: [{"x","y","w","h" 0..1, "mode": "blur"|"black"}]
     "loudness": "normal",        # quiet | normal | loud (compose.LOUDNESS)
     "subtitles": True,
     # the subtitle look (see subtitles.PRESETS): the preset it started from, then every value
@@ -70,6 +91,7 @@ DEFAULTS = {
     "w_ad": -3.0,                # sponsor / promo reads
     "ad_threshold": 0.5,
     "ad_skip": 0.8,
+    "skip_casino": False,        # no moments where slots, deposits and bets are talked about
     "topic_dedupe": 0.6,         # two clips about the same: 0 = allow
     "visual_signals": False,     # look at the picture around the best moments (local files)
     "visual_top": 12,
@@ -93,7 +115,7 @@ DEFAULTS = {
     "ffmpeg_dir": "",
     "models_dir": "",
     "preset": "",                # the preset the look was last taken from (core/presets.py)
-    "rev": 2,                    # settings format (see load)
+    "rev": 3,                    # settings format (see load)
     "focus": "balanced",         # what to look for (FOCUS); "custom" = the sliders as set
     # a live stream (core/live.py)
     "live_rate": 6,              # clips per hour of the stream
@@ -103,17 +125,28 @@ DEFAULTS = {
     "live_chat": True,           # read the Twitch chat (anonymously, over IRC)
     "live_keep_after": False,    # keep the recording when the stream ends
     # posting (core/publish.py); the accounts are in publish_keys.json, not here
-    "auto_pub": "off",           # off | best | all: post the clips of every finished run
+    "pub_mode": "off",           # off | ask (offer, the user approves) | auto: after every finished run
+    "auto_pub": "best",          # best | all: which clips of a run
     "auto_pub_count": 3,         # «best»: how many of a run
     "auto_pub_targets": ["youtube"],
-    "auto_pub_first": 1,         # hours until the first post
-    "auto_pub_every": 3,         # hours between posts
+    "pub_per_day": 4,            # posts a day, spread over the hours from pub_from to pub_to
+    "pub_pace": {},              # {"tiktok": 2}: platforms with a number of their own
+    "pub_from": 12,
+    "pub_to": 22,
+    "tg_send": True,             # send the finished clips to the Telegram chat (core/telegram.py)
+    # channels watched by themselves (core/watch.py)
+    "auto_day_limit": 4,         # runs a day
+    "auto_from": 0,              # the hours when runs may start; equal = any time
+    "auto_to": 0,
+    "auto_min_free": 10,         # GB left free on the disk
+    "intro": True,               # the three steps on the first screen, until «Понятно» or the first run
+    "notify": True,              # Windows notifications
     "auto_pub_privacy": "public",
     "channels": {},              # per-channel memory: {"twitch:name": {"facecam": {...}, "layout": "facecam"}}
 }
 
 
-REV = 2   # settings format: raised when old values must change on load
+REV = 3   # settings format: raised when old values must change on load
 
 # «what to look for»: the weights of the signals in one choice instead of eight sliders
 FOCUS = {
@@ -149,8 +182,11 @@ def load():
         from .subtitles import PRESETS
         p = PRESETS.get(stored.get("sub_style")) or PRESETS["pop"]
         s.update({"sub_" + k: v for k, v in p.items() if k != "name"})
-    if stored and stored.get("rev", 1) < 2:
-        stored.pop("ret_volume", None)   # 1.2.0 had the animation's clicks on by default
+    if stored and stored.get("rev", 1) < 3:
+        # automatic posting got a choice between «offer me» and «by itself»
+        old = stored.get("auto_pub", "off")
+        stored["pub_mode"] = "off" if old == "off" else "auto"
+        stored["auto_pub"] = old if old in ("best", "all") else "best"
     stored["rev"] = REV
     s.update(stored)
     return s

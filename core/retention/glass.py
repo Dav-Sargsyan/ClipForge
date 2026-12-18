@@ -16,8 +16,8 @@ def _widening_rings(n, inner, spacing, widen, limit):
     for i in range(n):
         R.append(r)
         r += spacing * (1 + widen * i)
-    if R[-1] > limit:
-        k = limit / R[-1]
+    if R[-1] > limit or R[-1] < 0.85 * limit:      # the rings always fill the picture
+        k = (limit if R[-1] > limit else 0.85 * limit) / R[-1]
         R = [x * k for x in R]
     return R
 
@@ -197,8 +197,7 @@ class Glass(Scene):
                     cv.poly(pts, crk, fill=False, th=max(1.0, th * 0.2), closed=False)
         b = self.ball
         c = mix(self.ring_color(min(self.k, self.n - 1)), WHITE, 0.35)
-        cv.circle(b[0], b[1], b[4], c)
-        cv.circle(b[0], b[1], b[4] * 0.5, mix(c, WHITE, 0.75))
+        cv.ball(b[0], b[1], b[4], c, 0.5)
         self.fx.draw(cv, self.t)
 
 
@@ -482,8 +481,7 @@ class MultiRim(Scene):
                         self.cy + math.sin(am) * (self.A - 34 * s), 22 * s, c)
         for b in self.balls:
             c = self.col(b[5] + 1)
-            cv.circle(b[0], b[1], self.r, c)
-            cv.circle(b[0], b[1], self.r * 0.45, mix(c, WHITE, 0.7))
+            cv.ball(b[0], b[1], self.r, c, 0.45)
         cv.text(len(self.balls), self.cx, self.cy, 54 * s, WHITE if self.t - self.flash > 0.4 else self.col(2))
         self.fx.draw(cv, self.t)
 

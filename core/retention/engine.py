@@ -1,4 +1,4 @@
-"""Running a scene: frames, sound events, the "climax at the end" planner, and the cached mp4 render."""
+"""Running a scene: frames, events, the "climax at the end" planner, and the cached mp4 render."""
 import hashlib
 import json
 import os
@@ -8,19 +8,20 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import arena, falling, glass, machines, params as P, rings, sound
+from . import duel, falling, glass, icons, machines, modern, params as P, rings
 from .canvas import Canvas
 from .rng import Rng
 
-ENGINE_VERSION = 1          # bump when the physics or drawing change: old cached videos are then ignored
+ENGINE_VERSION = 3          # bump when the physics or drawing change: old cached videos are then ignored
 PHYS_HZ = 120               # physics steps per second of scene time, whatever the fps
 RATE_MIN, RATE_MAX = 0.7, 1.4   # how much "climax at the end" may slow down or speed up playback
 NO_WINDOW = 0x08000000
 
-CLASSES = [rings.Escape, falling.Multiply, machines.Breaker, rings.Lasers, rings.Comet, rings.Duplicator,
-           falling.Spikes, machines.Spiral, falling.Plinko, falling.Race, rings.Snake, falling.Hourglass,
-           falling.ColorSort, glass.Glass, glass.Strings, glass.MultiRim, glass.Grow, glass.GlassGates,
-           arena.Duel, arena.Erode, arena.Bricks, arena.HexSpiral]
+CLASSES = [modern.Tunnel, rings.Escape, modern.Blade, modern.Erode, duel.Duel, modern.Bricks,
+           modern.HexSpiral, falling.Multiply, machines.Breaker, rings.Lasers, rings.Comet,
+           rings.Duplicator, falling.Spikes, machines.Spiral, falling.Plinko, falling.Race, rings.Snake,
+           falling.Hourglass, falling.ColorSort, glass.Glass, glass.Strings, glass.MultiRim, glass.Grow,
+           glass.GlassGates]
 BY_ID = {c.META["id"]: c for c in CLASSES}
 SCENES = [dict(c.META, params=P.all_params(c.META)) for c in CLASSES]
 
@@ -112,7 +113,7 @@ def plan_finish(scene_id, params, seed, duration, size=(1080, 960)):
     return best[0], best[1], best[2], best[4]
 
 
-def simulate(scene_id, params=None, seed=1, duration=10.0, fps=30, size=(1080, 960), finish_at_end=None):
+def simulate(scene_id, params=None, seed=1, duration=10.0, fps=30, size=(1080, 960), finish_at_end=None, icon=None):
     """(frames, events): frames is an iterator of BGR uint8 frames (H x W x 3), events a list of
     (t, kind, strength) that fills while the frames are taken; t in seconds of the video,
     kind in bounce|tick|pop|break|zap|finish."""
@@ -126,7 +127,7 @@ def simulate(scene_id, params=None, seed=1, duration=10.0, fps=30, size=(1080, 9
 
     def frames():
         sc = _cls(scene_id)(p, Rng(seed), W, H, deadline)
-        cv = Canvas(W, H, p, sc.pal, seed)
+        cv = Canvas(W, H, p, sc.pal, seed, icon)
         cv.trail = min(cv.trail, sc.MAX_TRAIL)
         dt = 1.0 / PHYS_HZ
         steps = 0
@@ -155,13 +156,13 @@ def cache_dir():
     return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ClipForge" / "retention_cache"
 
 
-def cache_key(scene_id, params, seed, duration, fps, size, finish_at_end=None, audio=True):
+def cache_key(scene_id, params, seed, duration, fps, size, finish_at_end=None, icon=None):
     p = resolve_params(scene_id, params)
     if finish_at_end is not None:
         p["finish_at_end"] = bool(finish_at_end)
-    blob = json.dumps({"v": ENGINE_VERSION, "scene": scene_id, "p": p, "seed": int(seed),
-                       "d": round(float(duration), 3), "fps": int(fps), "size": [int(size[0]), int(size[1])],
-                       "audio": bool(audio)}, sort_keys=True, ensure_ascii=False)
+    pic = [str(icon), os.path.getmtime(icon)] if icon else None
+    blob = json.dumps({"v": ENGINE_VERSION, "scene": scene_id, "icon": pic, "p": p, "seed": int(seed),
+                       "d": round(float(duration), 3), "fps": int(fps), "size": [int(size[0]), int(size[1])]}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:20]
 
 
@@ -192,8 +193,8 @@ def _ffmpeg(ffmpeg):
     return paths.ffmpeg()
 
 
-def _encode(frames, events, out_mp4, wav_path, W, H, fps, duration, ff, encoder, audio, progress):
-    """Frames → video (piped to ffmpeg), then the click track muxed in."""
+def _encode(frames, out_mp4, W, H, fps, duration, ff, encoder, progress):
+    """Frames → a video without sound (piped to ffmpeg)."""
     tmp_dir = Path(tempfile.mkdtemp(prefix="cf_ret_", dir=str(Path(out_mp4).parent)))
     try:
         video = tmp_dir / "v.mp4"
@@ -216,17 +217,7 @@ def _encode(frames, events, out_mp4, wav_path, W, H, fps, duration, ff, encoder,
         if rc != 0 or not video.exists():
             raise RuntimeError("ffmpeg (retention video) failed: " +
                                (tmp_dir / "err.txt").read_text(encoding="utf-8", errors="replace")[-800:])
-        final = tmp_dir / "final.mp4"
-        if audio:
-            sound.write_wav(wav_path, sound.mix(events, duration))
-            r = subprocess.run([ff, "-v", "error", "-y", "-i", str(video), "-i", str(wav_path), "-map", "0:v",
-                                "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest",
-                                "-movflags", "+faststart", str(final)], capture_output=True, creationflags=NO_WINDOW)
-            if r.returncode != 0:
-                raise RuntimeError("ffmpeg (retention audio) failed: " + r.stderr.decode("utf-8", "replace")[-800:])
-        else:
-            final = video
-        os.replace(final, out_mp4)
+        os.replace(video, out_mp4)
         if progress:
             progress(1.0)
     finally:
@@ -234,21 +225,21 @@ def _encode(frames, events, out_mp4, wav_path, W, H, fps, duration, ff, encoder,
 
 
 def render(scene_id, params=None, seed=1, duration=10.0, out_mp4=None, fps=30, size=(1080, 960), ffmpeg=None,
-           finish_at_end=None, audio=True, encoder="auto", cache=None, progress=None):
-    """Render the scene to an mp4 (H.264, with an AAC click track unless audio=False) and return its path.
+           finish_at_end=None, encoder="auto", cache=None, progress=None, icon=None):
+    """Render the scene to an mp4 (H.264, no sound) and return its path.
 
     The video is made once per (scene, params, seed, duration, fps, size) and kept in
-    %LOCALAPPDATA%/ClipForge/retention_cache/<key>.mp4 (cache= another folder); the click track also
-    stays there as <key>.wav. With out_mp4 the cached file is copied there."""
+    %LOCALAPPDATA%/ClipForge/retention_cache/<key>.mp4 (cache= another folder). icon: the user's picture for the ball. With out_mp4 the cached file is copied there."""
     W, H = int(size[0]) // 2 * 2, int(size[1]) // 2 * 2
     folder = Path(cache) if cache else cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    key = cache_key(scene_id, params, seed, duration, fps, (W, H), finish_at_end, audio)
+    icon = icon if icon and os.path.isfile(icon) else None
+    key = cache_key(scene_id, params, seed, duration, fps, (W, H), finish_at_end, icon)
     cached = folder / f"{key}.mp4"
     if not cached.exists() or cached.stat().st_size == 0:
         ff = _ffmpeg(ffmpeg)
-        frames, events = simulate(scene_id, params, seed, duration, fps, (W, H), finish_at_end)
-        _encode(frames, events, cached, folder / f"{key}.wav", W, H, fps, duration, ff, encoder, audio, progress)
+        frames, events = simulate(scene_id, params, seed, duration, fps, (W, H), finish_at_end, icon)
+        _encode(frames, cached, W, H, fps, duration, ff, encoder, progress)
         with open(folder / f"{key}.json", "w", encoding="utf-8") as f:
             json.dump({"scene": scene_id, "seed": seed, "duration": duration, "fps": fps, "size": [W, H],
                        "params": resolve_params(scene_id, params), "events": len(events)}, f, ensure_ascii=False)
@@ -270,6 +261,6 @@ def export_scenes_json(path=None):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"version": ENGINE_VERSION, "phys_hz": PHYS_HZ, "rate_min": RATE_MIN, "rate_max": RATE_MAX,
-            "palettes": P.PALETTES, "scenes": SCENES}
+            "palettes": P.PALETTES, "icons": icons.ICONS, "scenes": SCENES}
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return str(path)

@@ -125,11 +125,14 @@ def test_same_seed_gives_identical_frames():
 
 
 def test_physics_independent_of_fps():
-    """Physics runs at a fixed rate: the sound events of 30 and 60 fps renders match."""
+    """Physics runs at a fixed rate: the events of 30 and 60 fps renders match."""
     f30, e30 = retention.simulate("escape", None, 4, 3.0, 30, SMALL, finish_at_end=False)
     f60, e60 = retention.simulate("escape", None, 4, 3.0, 60, SMALL, finish_at_end=False)
     assert sum(1 for _ in f30) == 90 and sum(1 for _ in f60) == 180
     assert [e[1] for e in e30] == [e[1] for e in e60][:len(e30)]
+
+
+KINDS = {"bounce", "tick", "pop", "break", "zap", "finish"}
 
 
 def test_every_scene_simulates_two_seconds():
@@ -144,7 +147,7 @@ def test_every_scene_simulates_two_seconds():
         assert n == 60, sid
         assert lit > 100, f"{sid}: nothing bright was drawn"
         for t, kind, strength in events:
-            assert kind in engine.sound.MIN_GAP and 0 <= strength <= 1 and 0 <= t <= 2.0, (sid, kind)
+            assert kind in KINDS and 0 <= strength <= 1 and 0 <= t <= 2.0, (sid, kind)
 
 
 def test_climax_lands_at_the_end():
@@ -178,13 +181,12 @@ def test_every_scene_renders_two_seconds(tmp_path):
         out = retention.render(sid, None, 1, 2.0, None, fps=30, size=SMALL, ffmpeg=FFMPEG, encoder="x264",
                                cache=tmp_path)
         assert Path(out).exists() and Path(out).stat().st_size > 1000, sid
-        assert Path(out).with_suffix(".wav").exists()
     probe = Path(FFMPEG).with_name("ffprobe.exe")
     if probe.exists():
         r = subprocess.run([str(probe), "-v", "error", "-show_entries", "stream=codec_type,width,height",
                             "-of", "json", out], capture_output=True, text=True)
         streams = json.loads(r.stdout)["streams"]
-        assert {s["codec_type"] for s in streams} == {"video", "audio"}
+        assert {s["codec_type"] for s in streams} == {"video"}
         v = next(s for s in streams if s["codec_type"] == "video")
         assert (v["width"], v["height"]) == SMALL
 

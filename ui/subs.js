@@ -193,6 +193,12 @@ function subDefaultY(layout, o = {}) {
   return 0.68;
 }
 // → {OH, ops: [{s: [src x,y,w,h], d: [dst x,y,w,h], blur?, split?}], bg, black, seams} in the 1080 x OH picture
+// the middle of the frame at a second of the source: it goes after the face (core/follow.py)
+function trackAt(p, t) {
+  if (t <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (t < p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+  return p[p.length - 1][1];
+}
 function layoutOps(layout, W, H, o) {
   const OW = 1080, OH = frameH(o), z = Math.max(1, +o.game_zoom || 1);
   if (layout === "facecam" && o.facecam) {
@@ -212,11 +218,11 @@ function layoutOps(layout, W, H, o) {
   }
   if (layout === "split" || layout === "retention") {
     const topH = evenPx(OH * clampN(o.split_share ?? 0.6, 0.3, 0.8)), botH = OH - topH;
-    const [tw, th, tx, ty] = gameCrop(W, H, Math.max(1, +o.split_zoom || 1), o.split_x ?? 0.5, OW, topH);
+    const [tw, th, tx, ty] = gameCrop(W, H, Math.max(1, +o.split_zoom || 1), o.camX ?? o.split_x ?? 0.5, OW, topH);
     return { OH, ops: [{ s: [tx, ty, tw, th], d: [0, 0, OW, topH] }, { split: true, d: [0, topH, OW, botH] }], seams: [topH] };
   }
   if (layout === "crop") {
-    const ch = H / z, cw = ch * OW / OH, cx0 = (o.face_x ?? 0.5) * W - cw / 2;
+    const ch = H / z, cw = ch * OW / OH, cx0 = (o.camX ?? o.face_x ?? 0.5) * W - cw / 2;
     const [w2, h2, x, y] = fitRect(cx0, (H - ch) / 2, cw, ch, OW / OH, W, H);
     return { OH, ops: [{ s: [x, y, w2, h2], d: [0, 0, OW, OH] }], seams: [] };
   }
@@ -244,21 +250,34 @@ function drawBlurred(ctx, src, s, d, radius, filter) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   ctx.drawImage(BLUR, 4, 4, w, h, d[0], d[1], d[2], d[3]);
 }
-function drawLayout(canvas, src, layout, o, split) {
+function drawLayout(canvas, src, layout, o, split, mv) {
   const OH = frameH(o);
   const want = Math.round(canvas.width * OH / 1080);
   if (canvas.height !== want) canvas.height = want;
   const ctx = canvas.getContext("2d"), k = canvas.width / 1080;
-  const W = src.videoWidth || src.naturalWidth, H = src.videoHeight || src.naturalHeight;
+  const W = src.videoWidth || src.naturalWidth || (src.tagName === "CANVAS" ? src.width : 0), H = src.videoHeight || src.naturalHeight || (src.tagName === "CANVAS" ? src.height : 0);
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!W || !H) return;
   const L = layoutOps(layout, W, H, o);
+  // punch-in zooms (montage.motion): the webcam of «вебка и игра», the stream over the animation, or the whole picture
+  const part = layout === "facecam" && o.facecam, two = layout === "split" || layout === "retention";
+  const area = part ? L.ops[1].d : two ? L.ops[0].d : [0, 0, 1080, OH];
+  const moving = mv && (mv.z !== 1 || mv.dx || mv.dy);
+  const enter = () => {
+    const [ax, ay, aw, ah] = area.map((v) => v * k);
+    ctx.save(); ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+    ctx.translate(ax + aw / 2, ay + ah / 2); ctx.scale(mv.z, mv.z); ctx.translate(-ax - aw / 2 - mv.dx * aw, -ay - ah / 2 - mv.dy * ah);
+  };
+  const whole = moving && !part && !two;
+  if (whole) enter();
   if (L.bg) {
     drawBlurred(ctx, src, L.bg, [-40 * k, -40 * k, canvas.width + 80 * k, canvas.height + 80 * k], 36 * k,
                 "brightness(0.86) saturate(1.2)");
   }
-  for (const op of L.ops) {
+  for (const [n, op] of L.ops.entries()) {
     const [dx, dy, dw, dh] = op.d.map((v) => v * k);
+    const mine = moving && !whole && (part ? n > 0 : n === 0);
+    if (mine) enter();
     if (op.split) {
       // the background: a <video> (split) or a <canvas> (the satisfying animation)
       const sw = split && (split.videoWidth || (split.tagName === "CANVAS" ? split.width : 0));
@@ -274,7 +293,9 @@ function drawLayout(canvas, src, layout, o, split) {
       drawBlurred(ctx, src, [sx, sy, sw, sh], [dx - 20 * k, dy - 20 * k, dw + 40 * k, dh + 40 * k], 34 * k, "brightness(0.86)");
       ctx.restore();
     } else ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+    if (mine) ctx.restore();
   }
+  if (whole) ctx.restore();
   const t = +o.sep || 0;
   if (t > 0) {
     ctx.fillStyle = o.sep_color || "#FFFFFF";
@@ -294,6 +315,17 @@ function buildDesigner(root, get, set) {
       <div class="sd-h">Стиль</div>
       <div class="presets">${Object.entries(P).map(([id, p]) => `<button class="preset" data-p="${id}"><div class="pz"></div><span>${esc(p.name)}</span></button>`).join("")}</div>
     </div>
+    <div class="sd-block">
+      <div class="sd-h">Место на экране</div>
+      <div class="chips">${chip("pos", "0", "Авто")}${chip("pos", "0.22", "Сверху")}${chip("pos", "0.5", "По центру")}${chip("pos", "0.78", "Снизу")}</div>
+      <div class="sd-grid"><label><span>Точно</span><div class="slider"><input data-key="pos" data-fmt="pos" type="range" min="0" max="0.92" step="0.01"><output></output></div></label></div>
+    </div>
+    <div class="sd-block">
+      <div class="sd-h">Мат в тексте</div>
+      <div class="chips">${Object.entries(INIT.censor || {}).map(([k, n]) => chip("censor", k, n)).join("")}</div>
+      <p class="note">Запикать мат в голосе можно в «Звуке».</p>
+    </div>
+    <details class="more"><summary>Шрифт, цвета, эффекты</summary>
     <div class="sd-block">
       <div class="sd-h">Шрифт</div>
       <div class="chips fonts">${INIT.fonts.map((f) => `<button class="chip font" data-g="font" data-v="${esc(f.name)}" style="font-family:'${(FONT_INFO[f.name] || {}).family || f.name}'">${esc(f.name)}</button>`).join("")}</div>
@@ -330,17 +362,7 @@ function buildDesigner(root, get, set) {
       <div class="sd-sub">Новая строка появляется</div>
       <div class="chips">${Object.entries(INIT.anims).map(([k, n]) => chip("anim", k, n)).join("")}</div>
     </div>
-    <div class="sd-block">
-      <div class="sd-h">Место на экране</div>
-      <div class="chips">${chip("pos", "0", "Авто")}${chip("pos", "0.22", "Сверху")}${chip("pos", "0.5", "По центру")}${chip("pos", "0.78", "Снизу")}</div>
-      <div class="sd-grid"><label><span>Точно</span><div class="slider"><input data-key="pos" data-fmt="pos" type="range" min="0" max="0.92" step="0.01"><output></output></div></label></div>
-      <p class="note">Или перетащи текст мышкой прямо в превью.</p>
-    </div>
-    <div class="sd-block">
-      <div class="sd-h">Мат в тексте</div>
-      <div class="chips">${Object.entries(INIT.censor || {}).map(([k, n]) => chip("censor", k, n)).join("")}</div>
-      <p class="note">Мат находится по распознанной речи. Запикать его в звуке — во вкладке «Звук».</p>
-    </div>`;
+    </details>`;
 
   const val = (k) => get()["sub_" + k];
   const change = (ch) => { set(ch); sync(); };

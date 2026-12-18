@@ -22,8 +22,9 @@ EXT = ".cfpreset"
 VERSION = 1
 
 LOOK = ["layout", "format", "cam_share", "cam_pos", "cam_width", "game_zoom", "sep", "sep_color",
-        "split_video", "split_share", "split_zoom", "split_x", "ret_scene", "ret_random_params", "ret_params",
-        "ret_volume", "overlays", "loudness"]
+        "split_video", "split_share", "split_zoom", "split_x", "ret_scene", "ret_params",
+        "ret_text", "ret_icon", "overlays", "loudness", "hook", "hook_style", "hook_y", "hook_size", "part", "follow", "teaser", "zoom", "shake",
+        "pauses", "bar", "bar_color", "tone", "vignette", "particles", "music", "music_vol", "ad", "zones"]
 SUBS = ["subtitles", "sub_style"] + ["sub_" + k for k in subtitles.KEYS]
 LENGTH = ["clips", "min_len", "max_len", "target_len"]
 KEYS = LOOK + SUBS + LENGTH
@@ -38,23 +39,31 @@ def _subs(style, **kw):
     return out
 
 
+# the edit of a built-in style: every key is named, so one style never leaves its effects to the next
+_EDIT = {"hook": "off", "hook_style": "white", "hook_y": 0.0, "hook_size": 62, "part": False, "follow": True, "teaser": False, "zoom": "off",
+         "shake": False, "pauses": "off", "bar": False, "tone": "none", "vignette": False, "particles": "none"}
+
+
+def _style(name, note, layout, lengths, subs, edit=None, **kw):
+    clips, a, t, b = lengths
+    return {"name": name, "note": note, "values": {"layout": layout, "format": "9:16", "sep": 0, "clips": clips, "min_len": a,
+            "target_len": t, "max_len": b, **kw, **_EDIT, **(edit or {}), **subs}}
+
+
 BUILTIN = {
-    "dynamic": {"name": "Динамичный", "note": "Яркие слова с толчком, короткие клипы",
-                "values": {"layout": "auto", "format": "9:16", "sep": 0, "clips": 10, "min_len": 15,
-                           "max_len": 40, "target_len": 26, **_subs("red", anim="zoom", words=2)}},
-    "clean": {"name": "Чистый", "note": "Спокойные белые субтитры, без лишнего",
-              "values": {"layout": "auto", "format": "9:16", "sep": 0, "clips": 8, "min_len": 18,
-                         "max_len": 55, "target_len": 32, **_subs("minimal")}},
-    "podcast": {"name": "Подкаст", "note": "Обрезка по лицу, длинные мысли целиком",
-                "values": {"layout": "crop", "format": "9:16", "game_zoom": 1.0, "sep": 0, "clips": 6,
-                           "min_len": 30, "max_len": 90, "target_len": 55, **_subs("cinema", words=4)}},
-    "gaming": {"name": "Игровой", "note": "Вебка сверху, игра снизу, линия между",
-               "values": {"layout": "facecam", "format": "9:16", "cam_pos": "top", "cam_share": 0.36,
-                          "cam_width": 1.0, "sep": 6, "sep_color": "#FFE500", "clips": 8, "min_len": 18,
-                          "max_len": 55, "target_len": 32, **_subs("pop")}},
-    "film": {"name": "Фильм", "note": "Кадр целиком с полями, субтитры на плашке",
-             "values": {"layout": "full", "format": "9:16", "sep": 0, "clips": 8, "min_len": 40,
-                        "max_len": 120, "target_len": 75, **_subs("cinema")}},
+    "dynamic": _style("Динамичный", "Без пауз, зум на смехе, заголовок в начале", "auto", (10, 15, 26, 40),
+                      _subs("red", anim="zoom", words=2), {"hook": "start", "zoom": "soft", "pauses": "soft"}),
+    "sticky": _style("Залипалка", "Стрим сверху, снизу анимация, от которой не оторваться", "retention", (10, 15, 28, 45),
+                     _subs("pop", words=2), {"hook": "all", "hook_y": 0.07, "hook_size": 54, "pauses": "soft"},
+                     split_share=0.56, ret_scene="random"),
+    "gaming": _style("Игровой", "Вебка сверху, игра снизу, зум и тряска", "facecam", (8, 18, 32, 55), _subs("pop"),
+                     {"zoom": "soft", "shake": True, "tone": "bright"}, cam_pos="top", cam_share=0.36, cam_width=1.0,
+                     sep_color="#FFE500"),
+    "clean": _style("Чистый", "Спокойные белые субтитры, без эффектов", "auto", (8, 18, 32, 55), _subs("minimal")),
+    "podcast": _style("Подкаст", "Обрезка по лицу, мысли целиком", "crop", (6, 30, 55, 90), _subs("cinema", words=4),
+                      {"pauses": "soft"}, game_zoom=1.0),
+    "film": _style("Фильм", "Кадр целиком, «Часть 1», «Часть 2»", "full", (8, 40, 75, 120), _subs("cinema"),
+                   {"hook": "all", "hook_style": "plain", "hook_size": 52, "part": True}),
 }
 
 
@@ -178,8 +187,8 @@ def export(pid, dest):
     if not p:
         raise ValueError("Пресет не найден")
     data = {"name": p["name"], "note": p["note"], "version": VERSION, "values": p["values"]}
-    # a background video is a path on this computer: useless elsewhere
-    data["values"].pop("split_video", None)
+    for k in ("split_video", "music", "ad", "zones", "ret_icon"):   # files on this computer, places on one channel's picture
+        data["values"].pop(k, None)
     Path(dest).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return str(dest)
 

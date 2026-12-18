@@ -30,7 +30,7 @@ def bleep_filter(g, words, start, end, mode):
     if not sp:
         return None
     cond = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in sp)
-    g.chain(f"[0:a:0]volume='if({cond},0,1)':eval=frame[abl0]")
+    g.chain(f"[{g.aud}]volume='if({cond},0,1)':eval=frame[abl0]")
     if mode == "mute":
         return "abl0"
     g.chain(f"sine=frequency=1000:sample_rate=48000:duration={end - start:.3f},"

@@ -165,6 +165,8 @@ def add(g, v, overlays, frame_w, frame_h, dur):
                     chain.append("despill=type=" + ("blue" if _rgb(kc)[2] > _rgb(kc)[1] else "green") + ":mix=0.6")
                     chain.append("format=rgba")
             chain.append(f"scale={max(2, int(round(ov['w'] * frame_w)))}:-1")
+            if ov["start"] > 0 and src.suffix.lower() in MOTION_EXT:   # a video starts playing when it appears
+                chain.append(f"setpts=PTS-STARTPTS+{ov['start']:.3f}/TB")
         if ov["rot"]:
             r = f"{ov['rot'] * 3.141592653589793 / 180:.5f}"
             chain.append(f"rotate={r}:c=none:ow=rotw({r}):oh=roth({r})")

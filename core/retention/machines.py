@@ -145,8 +145,7 @@ class Breaker(Scene):
             cv.poly(pts, c if f > 0.99 else dim(c, 0.6), fill=False, th=2 * self.s)
         for b in self.balls:
             c = self.col(b[5] + 3)
-            cv.circle(b[0], b[1], b[4], c)
-            cv.circle(b[0], b[1], b[4] * 0.5, mix(c, WHITE, 0.75))
+            cv.ball(b[0], b[1], b[4], c, 0.5)
         self.fx.draw(cv, self.t)
 
 
@@ -324,7 +323,6 @@ class Spiral(Scene):
         cv.circle(self.cx, self.cy, self.r0 * 0.75, dim(self.col(2), 0.35))
         for (x, y), ci in zip(self.pos, self.ci):
             col = self.col(ci + 1)
-            cv.circle(x, y, self.br, col)
-            cv.circle(x, y, self.br * 0.45, mix(col, WHITE, 0.7))
+            cv.ball(x, y, self.br, col, 0.45)
         cv.text(str(self.collected), self.cx, self.cy, max(14.0, self.r0 * 0.55), WHITE)
         self.fx.draw(cv, self.t)
